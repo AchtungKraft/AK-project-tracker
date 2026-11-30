@@ -1,0 +1,94 @@
+{
+  "name": "ClientEmailChangeRequest",
+  "type": "object",
+  "properties": {
+    "client_contact_id": {
+      "type": "string",
+      "description": "ClientContact whose notification email is being changed. Resolved server-side from the portal link, never from the request body."
+    },
+    "new_email": {
+      "type": "string",
+      "description": "Normalized (trimmed, lowercase) replacement address. Not used for anything until verified."
+    },
+    "previous_email": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Address on the contact when the change was requested"
+    },
+    "code_hash": {
+      "type": "string",
+      "description": "SHA-256 of the verification code. The code itself is never stored."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "verified",
+        "superseded",
+        "expired",
+        "cancelled"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "gray",
+        "red",
+        "gray"
+      ],
+      "default": "pending"
+    },
+    "attempts": {
+      "type": "integer",
+      "default": 0,
+      "description": "Wrong code entries. Locked after 5."
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "verified_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "requested_ip": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "client_contact_id",
+    "new_email",
+    "code_hash",
+    "status",
+    "expires_at"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "email_change_service_only"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "email_change_service_only"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "email_change_service_only"
+      }
+    }
+  }
+}
