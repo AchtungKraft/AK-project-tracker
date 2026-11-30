@@ -9,6 +9,8 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
  *   dispatch { sourceType: 'comment'|'decision'|'scope_confirmation', sourceId }
  *     Everything (event, recipients, content) is derived server-side from the
  *     persisted record. Idempotent per (event, recipient). Only events < 24h old.
+ *     Client comments/approvals/changes-requested: the submitting client (if eligible under the same
+ *     access + Email Alerts rules) gets one sender confirmation instead of an activity notification.
  *   overview { requestId }  (admin)  delivery log + read-only recipient preview
  *   retry    { requestId }  (admin)  re-send failed deliveries (still-authorized recipients only)
  */
@@ -45,8 +47,11 @@ async function sha(s) {
 }
 
 // ── Recipient resolution (canonical: active ProjectClientAccess → active ClientContact) ──
-async function resolveRecipients(db, projectId, excludeContactId) {
-  const accesses = await db.ProjectClientAccess.filter({ project_id: projectId, access_status: 'active' });
+// The acting client (actorContactId) is resolved through the same rules (active access, active contact,
+// valid email, Email Alerts on) and flagged is_actor; it is ordered first so it owns its address.
+async function resolveRecipients(db, projectId, actorContactId) {
+  const accesses = (await db.ProjectClientAccess.filter({ project_id: projectId, access_status: 'active' }))
+    .sort((a, b) => Number(b.client_contact_id === actorContactId) - Number(a.client_contact_id === actorContactId));
   const contactIds = [...new Set(accesses.map((a) => a.client_contact_id).filter(Boolean))];
   const contacts = contactIds.length ? await db.ClientContact.filter({ id: { $in: contactIds } }) : [];
   const byId = new Map(contacts.map((c) => [c.id, c]));
@@ -61,16 +66,14 @@ async function resolveRecipients(db, projectId, excludeContactId) {
     if (c.active === false) { excluded.push({ ...base, reason: 'Contact inactive' }); continue; }
     if (!EMAIL_RE.test(email)) { excluded.push({ ...base, reason: 'No valid email' }); continue; }
     if (c.notify_email === false) { excluded.push({ ...base, reason: 'Email notifications off' }); continue; }
-    if (excludeContactId && c.id === excludeContactId) { excluded.push({ ...base, reason: 'Performed the action' }); continue; }
     if (seen.has(email)) continue;
     seen.add(email);
     const slug = c.url_slug || a.url_slug || null;
     const link = slug
       ? `${PORTAL_URL}/ClientFeedbackRequestDetail?id=__RID__&slug=${encodeURIComponent(slug)}`
       : a.share_token ? `${PORTAL_URL}/ClientFeedbackRequestDetail?id=__RID__&token=${encodeURIComponent(a.share_token)}` : PORTAL_URL;
-    recipients.push({ ...base, link, slug });
+    recipients.push({ ...base, link, slug, is_actor: !!actorContactId && c.id === actorContactId });
   }
-  // A recipient excluded by self-action must also not receive via a second email match
   return { recipients, excluded };
 }
 
@@ -159,6 +162,15 @@ const CLIENT_COPY = {
   APPROVED: { subject: 'Feedback approved', intro: (a) => `${a} has approved the following feedback request for your project.`, lead: () => 'Approval comment:', cta: 'View Approved Feedback' },
   CHANGES_REQUESTED: { subject: 'Changes requested', intro: (a) => `${a} has requested changes to the following feedback request.`, lead: () => 'Requested changes:', cta: 'Review Requested Changes' },
 };
+// Sender confirmations: sent to the client who submitted a comment or decision, instead of an activity notification.
+const CONFIRM_COPY = {
+  CLIENT_COMMENT: { subject: 'Comment received', intro: () => "We've received your comment on the following feedback request. Your feedback has been saved and shared with the Ächtung Kraft team.", lead: () => 'Your submitted comment:', cta: 'View Project Feedback' },
+  APPROVED: { subject: 'Approval confirmed', intro: () => 'Your approval of the following feedback request has been received and recorded.', lead: () => 'Your approval comment:', cta: 'View Approved Feedback' },
+  CHANGES_REQUESTED: { subject: 'Changes request received', intro: () => "We've received your requested changes to the following feedback request.", lead: () => 'Your requested changes:', cta: 'View Project Feedback' },
+};
+const CONFIRM_SOURCES = new Set(['comment', 'decision']);
+const confirmsFor = (ev) => ev.actor_type === 'client_contact' && CONFIRM_SOURCES.has(ev.source_type) && !!CONFIRM_COPY[ev.event_type];
+
 const CTA_STYLE = 'display:inline-block;background:#cc0000;color:#fff;padding:12px 20px;border-radius:6px;font-weight:600;font-size:15px;text-decoration:none;';
 
 function renderClientEmail({ copy, greeting, actor, project, request, summary, quote, link, slug }) {
@@ -191,14 +203,18 @@ function renderClientEmail({ copy, greeting, actor, project, request, summary, q
   return { html, text };
 }
 
-function buildEmail(ev, ctx, r) {
-  const copy = CLIENT_COPY[ev.event_type];
+function buildEmail(ev, ctx, r, kind) {
+  const confirm = kind === 'confirmation';
+  const copy = confirm ? CONFIRM_COPY[ev.event_type] : CLIENT_COPY[ev.event_type];
   const link = r.link.replace('__RID__', encodeURIComponent(ctx.request.id));
   const first = String(r.name || '').trim().split(/\s+/)[0];
+  const summary = confirm && ev.event_type === 'APPROVED'
+    ? [ev.summary, `Recorded ${fmtTime(ev.occurred_at)}.`].filter(Boolean).join(' ')
+    : ev.summary;
   const { html, text } = renderClientEmail({
     copy, greeting: first ? `Hi ${first},` : 'Hi,', actor: ctx.actorDisplay || ctx.actorName,
     project: ctx.project.name, request: ctx.request.title || 'Project feedback',
-    summary: ev.summary, quote: ev.comment_text, link, slug: r.slug,
+    summary, quote: ev.comment_text, link, slug: r.slug,
   });
   return { subject: `${copy.subject} — ${ctx.project.name}`, html, text };
 }
@@ -225,7 +241,7 @@ async function sendBatch(messages, idemKey) {
 
 async function deliver(db, ev, ctx, records, recipientsByEmail) {
   if (!records.length) return [];
-  const messages = records.map((rec) => ({ rec, ...buildEmail(ev, ctx, recipientsByEmail.get(rec.recipient_email)), to: rec.recipient_email }));
+  const messages = records.map((rec) => ({ rec, ...buildEmail(ev, ctx, recipientsByEmail.get(rec.recipient_email), rec.delivery_kind), to: rec.recipient_email }));
   const attemptNo = Math.max(...records.map((r) => r.attempts || 0)) + 1;
   const idem = `cfn-${await sha(`${ev.event_key}|${records.map((r) => r.dedupe_key).sort().join(',')}|${attemptNo}`)}`;
   const result = await sendBatch(messages, idem);
@@ -242,13 +258,17 @@ async function dispatch(db, sourceType, sourceId) {
   if (Date.now() - new Date(ev.created).getTime() > MAX_EVENT_AGE_MS) return { skipped: 'Event too old' };
   const ctx = await loadContext(db, ev);
   if (ctx.skip) return { skipped: ctx.skip };
-  const excludeId = ev.actor_type === 'client_contact' ? ev.actor_id : null;
-  const { recipients } = await resolveRecipients(db, ctx.request.project_id, excludeId);
-  // Never send the actor a self-notification via a duplicate email address
+  const actorId = ev.actor_type === 'client_contact' ? ev.actor_id : null;
+  const { recipients } = await resolveRecipients(db, ctx.request.project_id, actorId);
+  // The actor never gets an activity notification (also not via another contact sharing its address);
+  // for client comments/decisions an eligible actor gets one sender confirmation instead.
   let actorEmail = null;
-  if (excludeId) actorEmail = String((await nf(db.ClientContact.get(excludeId)))?.email || '').trim().toLowerCase();
-  const targets = recipients.filter((r) => r.email !== actorEmail);
-  if (!targets.length) return { skipped: 'No other authorized recipients', event_key: ev.event_key };
+  if (actorId) actorEmail = String((await nf(db.ClientContact.get(actorId)))?.email || '').trim().toLowerCase();
+  const confirm = confirmsFor(ev);
+  const targets = recipients
+    .filter((r) => (r.is_actor ? confirm : r.email !== actorEmail))
+    .map((r) => ({ ...r, kind: r.is_actor ? 'confirmation' : 'activity' }));
+  if (!targets.length) return { skipped: 'No eligible recipients', event_key: ev.event_key };
 
   // Claim one record per recipient (idempotent; earliest record wins on concurrent dispatch)
   const existing = await db.ClientFeedbackNotification.filter({ event_key: ev.event_key });
@@ -256,7 +276,7 @@ async function dispatch(db, sourceType, sourceId) {
   const fresh = targets.filter((r) => !have.has(`${ev.event_key}|${r.email}`));
   if (!fresh.length) return { duplicate: true, event_key: ev.event_key };
   const mine = await db.ClientFeedbackNotification.bulkCreate(fresh.map((r) => ({
-    dedupe_key: `${ev.event_key}|${r.email}`, event_key: ev.event_key, event_type: ev.event_type, source_type: ev.source_type, source_id: ev.source_id,
+    dedupe_key: `${ev.event_key}|${r.email}`, event_key: ev.event_key, event_type: ev.event_type, delivery_kind: r.kind, source_type: ev.source_type, source_id: ev.source_id,
     request_id: ctx.request.id, project_id: ctx.request.project_id, actor_type: ev.actor_type, actor_id: ev.actor_id, actor_name: ctx.actorName,
     recipient_contact_id: r.contact_id, recipient_email: r.email, recipient_name: r.name, status: 'pending', attempts: 0,
   })));
@@ -285,8 +305,10 @@ async function retryFailed(db, requestId) {
     if (ctx.skip) { out.push({ event_key: ev.event_key, skipped: ctx.skip }); continue; }
     const { recipients } = await resolveRecipients(db, ctx.request.project_id, ev.actor_type === 'client_contact' ? ev.actor_id : null);
     const map = new Map(recipients.map((r) => [r.email, r]));
-    const allowed = recs.filter((r) => map.has(r.recipient_email));
-    const revoked = recs.filter((r) => !map.has(r.recipient_email));
+    // Still authorized AND still the same role (confirmation only to the actor, activity only to others)
+    const ok = (r) => map.has(r.recipient_email) && map.get(r.recipient_email).is_actor === (r.delivery_kind === 'confirmation');
+    const allowed = recs.filter(ok);
+    const revoked = recs.filter((r) => !ok(r));
     await Promise.allSettled(revoked.map((r) => db.ClientFeedbackNotification.update(r.id, { error: 'Not retried: recipient no longer authorized', attempts: MAX_ATTEMPTS })));
     out.push({ event_key: ev.event_key, results: await deliver(db, ev, ctx, allowed, map) });
   }
@@ -320,7 +342,7 @@ Deno.serve(async (req) => {
       ]);
       return Response.json({
         records: records.map((r) => ({
-          id: r.id, event_type: r.event_type, actor_name: r.actor_name, recipient_name: r.recipient_name, recipient_email: r.recipient_email,
+          id: r.id, event_type: r.event_type, delivery_kind: r.delivery_kind || 'activity', actor_name: r.actor_name, recipient_name: r.recipient_name, recipient_email: r.recipient_email,
           status: r.status, error: r.error || null, attempts: r.attempts || 0, sent_at: r.sent_at || null, created_date: r.created_date,
         })),
         recipients: preview.recipients.map(({ name, email, access_role }) => ({ name, email, access_role })),

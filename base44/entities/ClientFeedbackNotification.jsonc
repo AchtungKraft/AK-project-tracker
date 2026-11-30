@@ -4,7 +4,7 @@
   "properties": {
     "dedupe_key": {
       "type": "string",
-      "description": "event_key + recipient email. One delivery record per recipient per event."
+      "description": "event_key + recipient email. One delivery record per recipient per event (activity notification OR sender confirmation, never both)."
     },
     "event_key": {
       "type": "string",
@@ -24,6 +24,19 @@
         "green",
         "yellow"
       ]
+    },
+    "delivery_kind": {
+      "type": "string",
+      "enum": [
+        "activity",
+        "confirmation"
+      ],
+      "enumColors": [
+        "gray",
+        "blue"
+      ],
+      "default": "activity",
+      "description": "activity = notification to another authorized contact; confirmation = receipt sent to the client who submitted the comment or decision. Absent on older records = activity."
     },
     "source_type": {
       "type": "string",

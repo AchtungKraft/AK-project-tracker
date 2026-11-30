@@ -20,7 +20,10 @@ export default function NotificationLogRow({ record }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs py-1 border-b border-gray-800 last:border-0">
       <span className="text-gray-500 w-28 shrink-0">{when ? format(new Date(when), "MMM d, h:mm a") : "—"}</span>
-      <span className="text-gray-300 w-32 shrink-0">{EVENT_LABELS[record.event_type] || record.event_type}</span>
+      <span className="text-gray-300 w-32 shrink-0">
+        {EVENT_LABELS[record.event_type] || record.event_type}
+        {record.delivery_kind === "confirmation" && <span className="block text-[10px] text-sky-400">Sender confirmation</span>}
+      </span>
       <span className="text-gray-200 min-w-0 truncate flex-1" title={record.recipient_email}>
         {record.recipient_name} <span className="text-gray-500">{record.recipient_email}</span>
       </span>
