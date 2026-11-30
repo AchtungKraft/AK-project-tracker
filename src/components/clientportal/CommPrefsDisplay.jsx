@@ -2,6 +2,7 @@ import React from "react";
 import { format } from "date-fns";
 import { Mail, MessageSquare, Phone, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import PendingEmailChange from "@/components/clientportal/PendingEmailChange";
 
 const ChannelRow = ({ icon: Icon, label, enabled, optInDate, needsPhone }) => {
   return (
@@ -34,6 +35,7 @@ export default function CommPrefsDisplay({ client }) {
   if (!client) return null;
 
   const hasPhone = !!client.phone?.trim();
+  const hasEmail = !!client.email?.trim();
   const smsNeedsPhone = client.notify_sms && !hasPhone;
   const whatsappNeedsPhone = client.notify_whatsapp && !hasPhone;
 
@@ -44,10 +46,11 @@ export default function CommPrefsDisplay({ client }) {
       </p>
       <ChannelRow
         icon={Mail}
-        label="Email"
-        enabled={client.notify_email !== false}
+        label={hasEmail ? "Email" : "Email (no address on file)"}
+        enabled={hasEmail && client.notify_email !== false}
         optInDate={client.opt_in_email_date}
       />
+      <PendingEmailChange contactId={client.id} />
       <ChannelRow
         icon={MessageSquare}
         label="SMS"

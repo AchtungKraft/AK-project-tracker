@@ -147,9 +147,11 @@ Deno.serve(async (req) => {
             }
         }
 
-        // Add project client email if not already in contacts — but ONLY if they haven't opted out
-        if (project.client_email) {
-            const existing = clientContactsWithSlugs.find(c => c.email === project.client_email);
+        // Legacy fallback: project.client_email is used ONLY for projects with no portal contacts.
+        // When portal contacts exist, ClientContact.email is canonical, so a stale project-level
+        // copy (e.g. a client's old address after a verified change) must never receive mail.
+        if (project.client_email && accesses.length === 0) {
+            const existing = clientContactsWithSlugs.find(c => c.email.toLowerCase() === project.client_email.trim().toLowerCase());
             if (!existing) {
                 // Check if this email belongs to a ClientContact who opted out
                 const matchingContacts = await base44.asServiceRole.entities.ClientContact.filter({ email: project.client_email });

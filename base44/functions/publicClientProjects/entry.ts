@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
             contact = contacts[0];
         }
 
-        if (!contact) {
+        if (!contact || contact.active === false) {
             return Response.json({ error: 'Contact not found' }, { 
                 status: 404,
                 headers: { 'Access-Control-Allow-Origin': '*' }

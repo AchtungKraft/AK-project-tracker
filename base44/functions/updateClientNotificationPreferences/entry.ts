@@ -98,6 +98,9 @@ function contactPayload(c, pending) {
     client_id: c.url_slug || null,
     email: hasEmail ? email : null,
     pending_email: pending ? { email: pending.new_email, expires_at: pending.expires_at } : null,
+    // pending = a replacement awaits its code (current email, if any, stays active);
+    // active = an address is on file (pre-existing addresses count as active); none = no address.
+    email_verification_status: pending ? 'pending' : hasEmail ? 'active' : 'none',
     phone: c.phone || null,
     notify_email: hasEmail ? c.notify_email !== false : false,
     notify_email_saved: c.notify_email !== false,
@@ -156,7 +159,7 @@ async function confirmEmailChange(db, contact, rawCode) {
   const code = String(rawCode ?? '').replace(/\D/g, '');
   if (code.length !== 6) return { error: 'Enter the 6-digit code from the email.', status: 400 };
   const req = await pendingChange(db, contact.id);
-  if (!req) return { error: 'This code has expired. Request a new code.', status: 410 };
+  if (!req) return { error: 'This code has expired or was already used. Request a new code.', status: 410 };
   if ((req.attempts || 0) >= MAX_ATTEMPTS) {
     await db.ClientEmailChangeRequest.update(req.id, { status: 'expired' });
     return { error: 'Too many incorrect codes. Request a new code.', status: 429 };
