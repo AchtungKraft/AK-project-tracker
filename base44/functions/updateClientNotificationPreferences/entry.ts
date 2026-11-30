@@ -29,6 +29,17 @@ const MAX_REQUESTS_PER_HOUR = 5;
 const json = (body, status = 200) => Response.json(body, { status, headers: CORS });
 const normEmail = (v) => String(v ?? '').normalize('NFKC').trim().toLowerCase();
 const validEmail = (v) => EMAIL_RE.test(v) && v.length <= 254;
+const PHONE_RE = /^\+?[0-9\s().-]{7,32}$/;
+const digitCount = (v) => (String(v).match(/\d/g) || []).length;
+// '' / null clears the number. Otherwise 7–15 digits; + ( ) . - and spaces allowed.
+function normPhone(v) {
+  const p = String(v ?? '').normalize('NFKC').trim();
+  if (!p) return { value: null };
+  if (!PHONE_RE.test(p) || digitCount(p) < 7 || digitCount(p) > 15) {
+    return { error: 'Enter a valid mobile number, for example +1 555 555 0100.' };
+  }
+  return { value: p };
+}
 
 async function sha256(text) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -181,8 +192,9 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const db = base44.asServiceRole.entities;
     const payload = await req.json().catch(() => ({}));
-    const { clientSlug, shareToken, notify_email, notify_sms, notify_whatsapp, phone, email, code,
-      opt_in_source: explicitSource, opt_in_method: explicitMethod, ip_address: explicitIp } = payload;
+    // Consent provenance (source/method/IP) is set server-side only; client-supplied values are ignored.
+    const { clientSlug, shareToken, notify_email, notify_sms, notify_whatsapp, email, code } = payload;
+    let phone = payload.phone;
     const action = payload.action || 'save';
 
     if (!clientSlug && !shareToken) return json({ success: false, error: 'clientSlug or shareToken is required', recoverable: true }, 400);
@@ -190,7 +202,7 @@ Deno.serve(async (req) => {
     const contact = await resolveContact(db, clientSlug, shareToken);
     if (!contact) return json({ success: false, error: 'Client not found', recoverable: true }, 404);
 
-    const clientIp = explicitIp || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || null;
+    const clientIp = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || null;
 
     if (action === 'get') {
       return json({ success: true, contact: contactPayload(contact, await pendingChange(db, contact.id)) });
@@ -208,26 +220,32 @@ Deno.serve(async (req) => {
     if (action !== 'save') return json({ success: false, error: 'Unknown action', recoverable: true }, 400);
 
     // ── SAVE (existing behavior preserved) ──
-    const resolvedSource = (explicitSource === 'admin' || explicitSource === 'client') ? explicitSource : 'client';
-    const resolvedMethod = (['portal', 'admin', 'import'].includes(explicitMethod)) ? explicitMethod : 'portal';
+    const resolvedSource = 'client';
+    const resolvedMethod = 'portal';
+    if (phone !== undefined) {
+      const p = normPhone(phone);
+      if (p.error) return json({ success: false, error: p.error, field: 'phone', recoverable: true }, 400);
+      phone = p.value;
+    }
     const now = new Date().toISOString();
     const updateData = {};
     let hasChanges = false;
     let emailChange = null;
     let notice = null;
 
+    const effectiveSms = notify_sms !== undefined ? !!notify_sms : (contact.notify_sms ?? false);
+    const effectiveWhatsapp = notify_whatsapp !== undefined ? !!notify_whatsapp : (contact.notify_whatsapp ?? false);
+    const effectivePhone = phone !== undefined ? phone : (contact.phone || '');
+    if ((effectiveSms || effectiveWhatsapp) && !String(effectivePhone || '').trim()) {
+      return json({ success: false, error: 'Phone number is required when SMS or WhatsApp notifications are enabled', field: 'phone', recoverable: true }, 400);
+    }
+
+    // Validate everything else first so a rejected save never sends a verification code.
     if (email !== undefined) {
       const r = await startEmailChange(db, contact, email, clientIp);
       if (r.error) return json({ success: false, error: r.error, field: 'email', recoverable: true }, r.status);
       if (r.pending) emailChange = { status: 'verification_sent', email: r.pending.new_email, expires_at: r.pending.expires_at };
       hasChanges = true;
-    }
-
-    const effectiveSms = notify_sms !== undefined ? !!notify_sms : (contact.notify_sms ?? false);
-    const effectiveWhatsapp = notify_whatsapp !== undefined ? !!notify_whatsapp : (contact.notify_whatsapp ?? false);
-    const effectivePhone = phone !== undefined ? phone : (contact.phone || '');
-    if ((effectiveSms || effectiveWhatsapp) && !String(effectivePhone || '').trim()) {
-      return json({ success: false, error: 'Phone number is required when SMS or WhatsApp notifications are enabled', recoverable: true }, 400);
     }
 
     const hasVerifiedEmail = validEmail(normEmail(contact.email));
@@ -290,7 +308,7 @@ Deno.serve(async (req) => {
       saved = { ...contact, ...updateData };
     }
 
-    const pending = emailChange ? await pendingChange(db, contact.id) : await pendingChange(db, contact.id);
+    const pending = await pendingChange(db, contact.id);
     return json({
       success: true,
       contact_id: contact.id,

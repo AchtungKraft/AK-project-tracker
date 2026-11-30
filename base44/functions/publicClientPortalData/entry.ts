@@ -91,10 +91,11 @@ Deno.serve(async (req) => {
             });
         }
 
-        // 2. Resolve client contact — skip lookup if ID was passed through
-        let clientContactId = clientContactIdPassthrough || null;
+        // 2. Resolve client contact. A slug always determines the contact; a passed-through id
+        //    may only narrow a token lookup and must never select a different contact.
+        let clientContactId = (!slug && clientContactIdPassthrough) || null;
         let contactFromSlug = null;
-        if (!clientContactId && slug) {
+        if (slug) {
             const contactResults = safeArray(await withRetry(() =>
                 base44.asServiceRole.entities.ClientContact.filter({ url_slug: slug, active: true })
             ));
@@ -106,6 +107,12 @@ Deno.serve(async (req) => {
             }
             contactFromSlug = contactResults[0];
             clientContactId = contactFromSlug.id;
+            if (clientContactIdPassthrough && clientContactIdPassthrough !== clientContactId) {
+                return Response.json({ error: 'No active access found' }, {
+                    status: 403,
+                    headers: { 'Access-Control-Allow-Origin': '*' }
+                });
+            }
         }
 
         // 3. Access check — critical gate
@@ -138,6 +145,12 @@ Deno.serve(async (req) => {
         ).then(r => safeArray(r));
 
         const [clientContact, allRequests] = await Promise.all([contactPromise, requestsPromise]);
+        if (!clientContact || clientContact.active === false) {
+            return Response.json({ error: 'No active access found' }, {
+                status: 403,
+                headers: { 'Access-Control-Allow-Origin': '*' }
+            });
+        }
 
         const visibleRequests = allRequests.filter(r => r.status !== 'draft');
         const requestIdArray = visibleRequests.map(r => r.id);
