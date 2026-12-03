@@ -9,7 +9,7 @@
  * Returns: { entity_type, entity_id, entity, valid, error }
  */
 
-import { toteIdFromUrl } from "./toteQrUrl";
+import { toteIdFromUrl, locationIdFromUrl } from "./toteQrUrl";
 
 /**
  * Parse a raw QR string into a structured descriptor (no DB lookup).
@@ -33,6 +33,10 @@ export function parseQRPayload(raw) {
       return { type: 'LOCATION_TEMPLATE', template_key: parts[0], project_id: parts[1] };
     }
   }
+
+  // Browser-opening location link: https://…/sl/{id} (same identity as AK_LOCATION:{id})
+  const locId = locationIdFromUrl(trimmed);
+  if (locId) return { type: 'LOCATION', id: locId };
 
   // Browser-opening tote link: https://…/st/{id} (same identity as AK_CTR:{id})
   const urlId = toteIdFromUrl(trimmed);

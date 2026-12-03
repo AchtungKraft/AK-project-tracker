@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import QRScanner from "@/components/inventory/QRScanner";
 import { storageMobile, toteUrl, findUrl } from "@/lib/storageMobileApi";
 import ReservedLabelActivation from "./ReservedLabelActivation";
+import { locationUrl } from "@/lib/storageLocationsApi";
 
 /**
  * Full-screen tote scanner. Accepts new browser links, existing AK_CTR labels and
@@ -22,7 +23,9 @@ export default function ToteScanner({ act, onClose }) {
       const r = await storageMobile('resolve', { code: text });
       if (r.kind === 'container') { navigate(toteUrl(r.container_id, act)); onClose(); return; }
       if (r.kind === 'reserved') { setLabel(r.label); setMode('reserved'); return; }
-      setMessage(`That is a location code (${r.location_name}). Scan the label on the tote.`);
+      // A location sticker opens that location (never moves anything by itself).
+      if (r.kind === 'location') { navigate(locationUrl(r.location_id)); onClose(); return; }
+      setMessage('Unrecognized storage code.');
     } catch (e) {
       setMessage(e.message);
     }

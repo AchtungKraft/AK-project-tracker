@@ -23,6 +23,8 @@ function parseCode(raw) {
   if (HEX.test(s)) return { type: 'CONTAINER', id: s };
   const url = /^https?:\/\/[^/\s]+\/st\/([a-fA-F0-9]{24})\/?(?:[?#].*)?$/i.exec(s);
   if (url) return { type: 'CONTAINER', id: url[1] };
+  const locUrl = /^https?:\/\/[^/\s]+\/sl\/([a-fA-F0-9]{24})\/?(?:[?#].*)?$/i.exec(s);
+  if (locUrl) return { type: 'LOCATION', id: locUrl[1] };
   let m = /^AK_CTR:([a-fA-F0-9]{24})$/.exec(s);
   if (m) return { type: 'CONTAINER', id: m[1] };
   m = /^AK_LOCATION:([a-zA-Z0-9_-]{6,60})$/.exec(s);

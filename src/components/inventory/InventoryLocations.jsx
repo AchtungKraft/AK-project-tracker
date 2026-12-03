@@ -10,7 +10,8 @@ import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { getLocationTypeConfig, buildLocationPathString } from "./locationTypeConfig";
 import { getContainerTypeConfig } from "./containerTypeConfig";
-import { renderQRSVGString } from "./QRCodeSVG";
+import { printLocationStickers } from "@/lib/locationStickerPdf";
+import { toast } from "@/lib/notify";
 import { useIsMobile } from "@/components/mobile/useIsMobile";
 import StorageHome from "./StorageHome";
 import StorageNavigatePanel from "./StorageNavigatePanel";
@@ -385,15 +386,9 @@ export default function InventoryLocations({ onPartClick, urlLocationId }) {
 
   const partActions = { onAddInventory: setInventoryModalPart, onOrderPart: setOrderModalPart, onAddToBuild: setBuildModalPart, onAddToNeedToBuy: setNeedToBuyModalPart, onViewDetails: handlePartClick };
 
+  // Canonical location sticker PDF (same renderer as Storage Mobile). Never writes records.
   const printLocationQR = (loc) => {
-    let qrValue = loc.qr_code_value;
-    if (!qrValue) { qrValue = `AK_LOCATION:${loc.id}`; base44.entities.Location.update(loc.id, { qr_code_value: qrValue }).catch(() => {}); }
-    const tc = getLocationTypeConfig(loc.location_type);
-    const breadcrumb = buildLocationPathString(loc.id, locations);
-    const qrSvg = renderQRSVGString(qrValue, 200);
-    const html = `<!DOCTYPE html><html><head><title>Label</title><style>@page{size:4in 3in;margin:0.15in}*{margin:0;padding:0;box-sizing:border-box}body{font-family:Arial,sans-serif;padding:10px}.label{display:flex;gap:16px;align-items:flex-start;height:100%}.qr{flex-shrink:0;padding-top:4px}.info{flex:1;display:flex;flex-direction:column;gap:4px}.name{font-size:22px;font-weight:900;line-height:1.15}.code{font-size:28px;font-weight:900;font-family:'Courier New',monospace;margin:4px 0}.type{font-size:11px;color:#555;text-transform:uppercase;letter-spacing:1px;font-weight:600}.path{font-size:10px;color:#888;margin-top:4px;word-break:break-word}.qr-id{font-size:7px;color:#bbb;font-family:monospace;margin-top:auto;word-break:break-all}</style></head><body><div class="label"><div class="qr">${qrSvg}</div><div class="info"><div class="name">${loc.location_area}</div>${loc.short_code ? `<div class="code">${loc.short_code}</div>` : ''}<div class="type">${tc.label}</div><div class="path">${breadcrumb}</div><div class="qr-id">${qrValue}</div></div></div></body></html>`;
-    const w = window.open('', '_blank', 'width=500,height=400');
-    if (w) { w.document.write(html); w.document.close(); w.onload = () => { w.print(); w.onafterprint = () => w.close(); }; }
+    printLocationStickers([loc], locations).catch((e) => toast.error(e.message || 'Could not print location sticker'));
   };
 
   // --- Shared search results renderer ---

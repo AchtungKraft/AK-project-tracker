@@ -8,6 +8,8 @@ import { paginate } from "@/components/inventory/labels/toteLabelDocument";
 import { loadPrintJob, mobilePreviewScale } from "@/lib/mobileLabelPrint";
 import { buildStickerPdf, printStickerPdf, shareOrDownloadPdf, downloadPdf, pdfFingerprint, isIOS } from "@/lib/stickerPdf";
 import PrintDiagnostics from "@/components/storageMobile/print/PrintDiagnostics";
+import LocationStickerPreview from "@/components/storageMobile/locations/LocationStickerPreview";
+import { buildLocationStickerPdf, LOCATIONS_PER_PAGE } from "@/lib/locationStickerPdf";
 
 const PATH_LABELS = {
   shared: 'PDF via iOS share sheet', opened: 'PDF via browser print', tab: 'PDF in new tab',
@@ -25,11 +27,14 @@ export default function StorageStickerPrint() {
   const [pdf, setPdf] = useState({ loading: true });
   const [result, setResult] = useState(null);
   const labels = job?.labels || [];
-  const pages = paginate(labels).length;
+  const isLocation = job?.kind === 'location';
+  const pages = isLocation ? Math.ceil(labels.length / LOCATIONS_PER_PAGE) : paginate(labels).length;
 
   useEffect(() => {
     if (!labels.length) return;
-    buildStickerPdf(labels, `AK-stickers-${labels[0].short_code}.pdf`)
+    (isLocation
+      ? buildLocationStickerPdf(labels, `AK-location-stickers-${labels[0].short_code}.pdf`)
+      : buildStickerPdf(labels, `AK-stickers-${labels[0].short_code}.pdf`))
       .then(async (file) => setPdf({ file, fingerprint: await pdfFingerprint(file) }))
       .catch((e) => setPdf({ error: e.message }));
   }, [labels]);
@@ -61,7 +66,7 @@ export default function StorageStickerPrint() {
             {pdf.loading ? 'Preparing stickers…' : 'Print'}
           </Button>
           <PrintStatusPanel pdf={pdf} onPdf={sharePdf} result={result} />
-          <ToteLabelPreview labels={labels} scale={mobilePreviewScale()} />
+          {isLocation ? <LocationStickerPreview labels={labels} /> : <ToteLabelPreview labels={labels} scale={mobilePreviewScale()} />}
           <PrintDiagnostics pdf={pdf} lastPath={lastPath} onSave={savePdf} />
         </div>
       )}

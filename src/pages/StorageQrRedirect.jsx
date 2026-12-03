@@ -4,6 +4,7 @@ import { AlertTriangle, Loader2 } from "lucide-react";
 import StorageGate from "@/components/storageMobile/StorageGate";
 import ReservedLabelActivation from "@/components/storageMobile/ReservedLabelActivation";
 import { storageMobile, toteUrl } from "@/lib/storageMobileApi";
+import { locationUrl } from "@/lib/storageLocationsApi";
 
 function Resolve() {
   const { token } = useParams();
@@ -14,6 +15,7 @@ function Resolve() {
       .then((r) => {
         if (r.kind === 'container') navigate(toteUrl(r.container_id), { replace: true });
         else if (r.kind === 'reserved') setState({ mode: 'reserved', label: r.label });
+        else if (r.kind === 'location') navigate(locationUrl(r.location_id), { replace: true });
         else setState({ mode: 'error', message: 'This code is not a tote label.' });
       })
       .catch((e) => setState({ mode: 'error', message: e.message }));

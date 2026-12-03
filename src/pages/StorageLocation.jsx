@@ -1,0 +1,94 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, ChevronRight, Loader2, MapPin } from "lucide-react";
+import StorageGate from "@/components/storageMobile/StorageGate";
+import LocationDetailActions from "@/components/storageMobile/locations/LocationDetailActions";
+import LocationTotesList from "@/components/storageMobile/locations/LocationTotesList";
+import LocationForm from "@/components/storageMobile/locations/LocationForm";
+import ArchiveLocationPanel from "@/components/storageMobile/locations/ArchiveLocationPanel";
+import PutAwaySession from "@/components/storageMobile/locations/PutAwaySession";
+import useLocationTree from "@/components/storageMobile/locations/useLocationTree";
+import useOpenLocationPrint from "@/components/storageMobile/locations/useOpenLocationPrint";
+import { storageLocations, locationUrl, locationLabelId } from "@/lib/storageLocationsApi";
+
+function NotFoundMeta() {
+  useEffect(() => {
+    const m = document.createElement('meta'); m.name = 'prerender-status-code'; m.content = '404';
+    document.head.appendChild(m);
+    return () => m.remove();
+  }, []);
+  return null;
+}
+
+function Detail({ id }) {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(null); // edit | child | archive | putaway
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ['storageLocationDetail', id],
+    queryFn: () => storageLocations('detail', { location_id: id }),
+  });
+  const { data: all = [] } = useLocationTree();
+  const openPrint = useOpenLocationPrint(locationUrl(id));
+
+  if (isLoading) return <div className="flex items-center justify-center gap-2 py-16 text-gray-400"><Loader2 className="w-5 h-5 animate-spin" /> Opening location…</div>;
+  if (isError) {
+    return (
+      <div className="py-16 text-center space-y-3">
+        {/not found/i.test(error.message) && <NotFoundMeta />}
+        <p className="text-white">{error.message}</p>
+        <Link to="/storage/locations" className="text-sm text-gray-300 underline">All locations</Link>
+      </div>
+    );
+  }
+  const { location: loc, path, children, totes, dependencies } = data;
+  const fullPath = path.map((p) => p.name).join(' / ');
+  const close = () => setOpen(null);
+
+  return (
+    <div className="space-y-4">
+      <Link to="/storage/locations" className="inline-flex items-center gap-1 text-sm text-gray-300 py-2"><ArrowLeft className="w-4 h-4" /> Locations</Link>
+      <div>
+        {path.length > 1 && (
+          <p className="text-xs text-gray-400 flex flex-wrap items-center gap-1">
+            {path.slice(0, -1).map((p) => <span key={p.id} className="flex items-center gap-1"><Link to={locationUrl(p.id)} className="underline-offset-2 hover:underline">{p.name}</Link><ChevronRight className="w-3 h-3" /></span>)}
+          </p>
+        )}
+        <h1 className="text-2xl font-bold text-white flex items-start gap-2"><MapPin className="w-6 h-6 mt-1 text-red-500 shrink-0" />{loc.location_area}</h1>
+        <p className="text-xs text-gray-500 font-mono mt-1">{locationLabelId(loc)}{!loc.active && ' · Archived'}</p>
+        {loc.description && <p className="text-sm text-gray-300 mt-2">{loc.description}</p>}
+      </div>
+      {loc.active && <LocationDetailActions onPutAway={() => setOpen('putaway')} onPrint={() => openPrint([loc], all.length ? all : [loc])}
+        onEdit={() => setOpen('edit')} onAddChild={() => setOpen('child')} onArchive={() => setOpen('archive')} />}
+      {children.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold text-gray-300">Sublocations ({children.length})</h2>
+          <div className="rounded-xl border border-gray-800 bg-gray-900 divide-y divide-gray-800 overflow-hidden">
+            {children.map((c) => (
+              <Link key={c.id} to={locationUrl(c.id)} className="flex items-center gap-3 px-4 min-h-[52px] active:bg-gray-800">
+                <MapPin className="w-4 h-4 text-gray-400" /><span className="flex-1 text-sm text-white truncate">{c.location_area}</span><ChevronRight className="w-4 h-4 text-gray-500" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+      <section className="space-y-2">
+        <h2 className="text-sm font-semibold text-gray-300">Totes here ({totes.length})</h2>
+        <LocationTotesList totes={totes} />
+      </section>
+      {(open === 'edit' || open === 'child') && (
+        <LocationForm mode={open === 'edit' ? 'edit' : 'create'} location={loc} defaultParentId={open === 'child' ? loc.id : null}
+          locations={all} onClose={close} onSaved={(saved) => { if (open === 'child') navigate(locationUrl(saved.id)); }} />
+      )}
+      {open === 'archive' && <ArchiveLocationPanel location={loc} dependencies={dependencies} onClose={close} onArchived={() => navigate('/storage/locations')} />}
+      {open === 'putaway' && <PutAwaySession location={loc} path={fullPath} onClose={close} />}
+    </div>
+  );
+}
+
+/** Location detail (also the target of location QR stickers via /sl/{id}). Staff only. */
+export default function StorageLocation() {
+  const [params] = useSearchParams();
+  const id = params.get('id') || '';
+  return <StorageGate><div className="mx-auto w-full max-w-xl pb-4"><Detail key={id} id={id} /></div></StorageGate>;
+}

@@ -5,7 +5,6 @@ import StorageHomeActions from "@/components/storageMobile/StorageHomeActions";
 import RecentTotes from "@/components/storageMobile/RecentTotes";
 import ToteScanner from "@/components/storageMobile/ToteScanner";
 import PrintStickersDialog from "@/components/storageMobile/print/PrintStickersDialog";
-import { Printer } from "lucide-react";
 
 /** Storage Mobile home: scan, find, capture, move. Loads only the user's recent totes. */
 export default function StorageMobile() {
@@ -24,12 +23,7 @@ export default function StorageMobile() {
           <h1 className="text-2xl font-bold text-white">Storage</h1>
           <Link to="/partstracker?tab=locations" className="text-xs text-gray-400 underline-offset-2 hover:underline">Full Locations</Link>
         </div>
-        <StorageHomeActions onScan={(act) => setScan({ act })} />
-        <button onClick={() => setPrinting('new')}
-          className="flex w-full items-center gap-3 rounded-2xl border border-gray-700 bg-gray-900 px-4 py-4 text-left text-white active:scale-[0.98] transition-transform">
-          <Printer className="w-7 h-7 text-gray-300" />
-          <span className="text-base font-semibold leading-tight">Print Stickers</span>
-        </button>
+        <StorageHomeActions onScan={(act) => setScan({ act })} onPrint={() => setPrinting('new')} />
         <RecentTotes />
       </div>
       {scan && <ToteScanner act={scan.act} onClose={() => setScan(null)} />}

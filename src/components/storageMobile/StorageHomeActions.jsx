@@ -1,10 +1,10 @@
 import { Link } from "react-router-dom";
-import { ScanLine, Search, Camera, ArrowRightLeft } from "lucide-react";
+import { ScanLine, Search, Camera, ArrowRightLeft, MapPin, Printer } from "lucide-react";
 
 const tile = "flex flex-col items-start justify-between gap-3 rounded-2xl border p-4 min-h-[104px] text-left active:scale-[0.98] transition-transform";
 
-/** The four everyday Storage actions, sized for thumbs on small iPhones. */
-export default function StorageHomeActions({ onScan }) {
+/** The everyday Storage actions, sized for thumbs on small iPhones. */
+export default function StorageHomeActions({ onScan, onPrint }) {
   return (
     <div className="grid grid-cols-2 gap-3">
       <button onClick={() => onScan()} className={`${tile} border-red-700 bg-red-600 text-white`}>
@@ -22,6 +22,14 @@ export default function StorageHomeActions({ onScan }) {
       <button onClick={() => onScan('move')} className={`${tile} border-gray-700 bg-gray-900 text-white`}>
         <ArrowRightLeft className="w-7 h-7 text-gray-300" />
         <span className="text-base font-semibold leading-tight">Move / Put Away</span>
+      </button>
+      <Link to="/storage/locations" className={`${tile} border-gray-700 bg-gray-900 text-white`}>
+        <MapPin className="w-7 h-7 text-gray-300" />
+        <span className="text-base font-semibold leading-tight">Locations</span>
+      </Link>
+      <button onClick={onPrint} className={`${tile} border-gray-700 bg-gray-900 text-white`}>
+        <Printer className="w-7 h-7 text-gray-300" />
+        <span className="text-base font-semibold leading-tight">Print Stickers</span>
       </button>
     </div>
   );

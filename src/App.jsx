@@ -28,6 +28,9 @@ import StorageFind from './pages/StorageFind';
 import StorageTote from './pages/StorageTote';
 import StorageQrRedirect from './pages/StorageQrRedirect';
 import StorageStickerPrint from './pages/StorageStickerPrint';
+import StorageLocations from './pages/StorageLocations';
+import StorageLocation from './pages/StorageLocation';
+import StorageLocationQr from './pages/StorageLocationQr';
 
 // VendorPOBuilder page removed — vendor PO creation is now inline in GlobalNeedToOrder
 
@@ -139,6 +142,9 @@ const AuthenticatedApp = () => {
       <Route path="/storage/find" element={<LayoutWrapper currentPageName="StorageMobile"><StorageFind /></LayoutWrapper>} />
       <Route path="/storage/tote" element={<LayoutWrapper currentPageName="StorageMobile"><StorageTote /></LayoutWrapper>} />
       <Route path="/storage/print" element={<StorageStickerPrint />} />
+      <Route path="/storage/locations" element={<LayoutWrapper currentPageName="StorageMobile"><StorageLocations /></LayoutWrapper>} />
+      <Route path="/storage/location" element={<LayoutWrapper currentPageName="StorageMobile"><StorageLocation /></LayoutWrapper>} />
+      <Route path="/sl/:id" element={<LayoutWrapper currentPageName="StorageMobile"><StorageLocationQr /></LayoutWrapper>} />
       <Route path="/st/:token" element={<LayoutWrapper currentPageName="StorageMobile"><StorageQrRedirect /></LayoutWrapper>} />
 
       <Route path="*" element={<PageNotFound />} />

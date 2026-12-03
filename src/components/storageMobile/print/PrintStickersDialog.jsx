@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Printer } from "lucide-react";
+import { Printer, MapPin } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useIsAdmin } from "@/lib/clientAccounts";
 import NewStickersPanel from "./NewStickersPanel";
@@ -22,13 +23,20 @@ export default function PrintStickersDialog({ tote, onClose, initialMode = 'new'
         <div className="overflow-y-auto flex-1 min-h-0 space-y-3 pr-1">
           {tote ? <TotePrintStudio tote={tote} returnTo={`/storage/tote?id=${tote.id}&do=print`} /> : <>
             <div className="flex gap-1 rounded-xl border border-gray-800 bg-gray-950 p-1">
-              {tab('new', 'Print New Stickers')}{tab('reprint', 'Reprint Existing')}
+              {tab('new', 'New Totes')}{tab('reprint', 'Reprint Tote')}{tab('location', 'Locations')}
             </div>
-            {mode === 'reprint' ? <ReprintStickerPanel />
+            {mode === 'location' ? (
+              <div className="space-y-3 text-sm text-gray-300">
+                <p>Location stickers are black-and-white with a STORAGE LOCATION band, six per US Letter page (4 × 3.3 in), so they never look like a tote sticker. Printing never creates or changes a location.</p>
+                <Link to="/storage/locations?select=1" className="flex h-12 items-center justify-center gap-2 rounded-md bg-red-600 font-semibold text-white">
+                  <MapPin className="w-4 h-4" /> Choose locations to print
+                </Link>
+              </div>
+            ) : mode === 'reprint' ? <ReprintStickerPanel />
               : isAdmin ? <NewStickersPanel restore={restore} />
               : <p className="text-sm text-amber-300">Reserving new sticker numbers needs an admin account. You can still reprint existing tote stickers.</p>}
           </>}
-          <p className="text-[11px] text-gray-500">Prints US Letter sheets, three 8 × 3.25 in stickers per page, using your phone's print menu (AirPrint). Set scale to 100% if your printer offers it.</p>
+          <p className="text-[11px] text-gray-500">Tote stickers: US Letter sheets, three 8 × 3.25 in stickers per page, using your phone's print menu (AirPrint). Set scale to 100% if your printer offers it.</p>
         </div>
       </DialogContent>
     </Dialog>

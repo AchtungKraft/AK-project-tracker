@@ -18,6 +18,17 @@ export function toteQrPayload(qrValue) {
   return m ? `${STORAGE_QR_ORIGIN}/st/${m[1].toLowerCase()}` : qrValue;
 }
 
+/**
+ * Location stickers encode https://projects.achtungkraft.com/sl/{location id}. The id is the
+ * Location record's permanent id (also stored as AK_LOCATION:{id}), so rename/re-parent never breaks it.
+ */
+const LOC_URL_RX = /^https?:\/\/[^/\s]+\/sl\/([a-fA-F0-9]{24})\/?(?:[?#].*)?$/i;
+export const locationQrPayload = (locationId) => `${STORAGE_QR_ORIGIN}/sl/${String(locationId).toLowerCase()}`;
+export function locationIdFromUrl(raw) {
+  const m = LOC_URL_RX.exec(String(raw || '').trim());
+  return m ? m[1].toLowerCase() : null;
+}
+
 /** The 24-hex id inside a scanned tote link, or null. */
 export function toteIdFromUrl(raw) {
   const m = URL_RX.exec(String(raw || '').trim());
