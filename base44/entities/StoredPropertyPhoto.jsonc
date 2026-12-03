@@ -88,6 +88,141 @@
     "archived": {
       "type": "boolean",
       "default": false
+    },
+    "ocr_status": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "not_requested",
+        "pending",
+        "processing",
+        "complete",
+        "no_text",
+        "failed",
+        null
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "blue",
+        "green",
+        "gray",
+        "red",
+        "gray"
+      ],
+      "description": "Text recognition state. Only photos explicitly flagged by staff become pending; pending is processed once by the OCR workflow. Null/absent = not requested. Failed photos are retried only manually."
+    },
+    "ocr_requested_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "ocr_requested_by": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ocr_started_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When processing claimed this photo"
+    },
+    "ocr_attempts": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Processing attempts (each costs integration credits)"
+    },
+    "ocr_text": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Original recognized text, exactly as returned. Never overwritten by staff corrections."
+    },
+    "ocr_identifiers": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "Candidate identifiers visible in the photo (not verified catalog matches). kind: part_number | manufacturer | serial | other.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "normalized": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ocr_corrected_text": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Staff-reviewed text. Shown instead of the original when present; the original is kept."
+    },
+    "ocr_corrected_by": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ocr_corrected_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "ocr_search": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Server-built search index: lowercase, letters and digits only, from recognized text, corrected text and identifiers."
+    },
+    "ocr_processed_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "ocr_version": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Processing version (prompt + model selection)"
+    },
+    "ocr_source": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "original | preview (HEIC originals are read from the JPEG preview)"
+    },
+    "ocr_error": {
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [

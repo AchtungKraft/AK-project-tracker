@@ -71,6 +71,9 @@ function formatPhoto(p, t, partName, thumb) {
     group_index: idx, group_size: size, caption: p.caption || null,
     captured_at: p.captured_at || p.created_date || null, thumb_url: thumb,
     needs_preview: !p.thumbnail_uri && !p.thumbnail_unavailable, preview_unavailable: !!p.thumbnail_unavailable,
+    ocr_status: p.ocr_status || 'not_requested', ocr_text: p.ocr_text || null, ocr_corrected_text: p.ocr_corrected_text || null,
+    ocr_identifiers: Array.isArray(p.ocr_identifiers) ? p.ocr_identifiers : [], ocr_error: p.ocr_error || null,
+    ocr_processed_at: p.ocr_processed_at || null,
   };
 }
 
@@ -276,6 +279,7 @@ async function verifyAll(db,uris){
   }
   return out;
 }
+const ocrPending=(user)=>({ocr_status:'pending',ocr_requested_at:new Date().toISOString(),ocr_requested_by:user.id,ocr_error:null});
 const trimPhoto=(p)=>({id:p.id,stored_property_id:p.stored_property_id??null,container_id:p.container_id,capture_key:p.capture_key||null,has_thumbnail:!!p.thumbnail_uri,sort_order:p.sort_order,caption:p.caption,captured_at:p.captured_at});
 
 Deno.serve(async (req)=>{
@@ -390,6 +394,8 @@ Deno.serve(async (req)=>{
         original_mime_type:safeText(body.original_mime_type,100)||null,
         original_size_bytes:Number.isFinite(size)&&size>0?size:null,
         sort_order:0,captured_by:user.id,captured_at:new Date().toISOString(),archived:false,
+        // Flagged for text recognition: the OCR workflow picks it up after this record exists.
+        ...(body.ocr_requested===true?ocrPending(user):{}),
       });
       // No unique constraint is available: detect a concurrent retry and keep only the oldest record.
       const same=await db.entities.StoredPropertyPhoto.filter({container_id:container.id,capture_key:key},'created_date',10);
@@ -475,6 +481,11 @@ Deno.serve(async (req)=>{
       saved.forEach(p=>{ if(keep.has(p.capture_key)) extras.push(p.id); else keep.set(p.capture_key,p); });
       // A simultaneous retry may already have removed the same duplicate.
       await Promise.all(extras.map(id=>db.entities.StoredPropertyPhoto.delete(id).catch(()=>{})));
+      // Photos flagged for text recognition become pending one by one (each update starts the OCR
+      // workflow). Already-requested photos are left alone, so a retried save never requests twice.
+      const flagged=new Set(photos.filter(p=>p.ocr_requested===true).map(p=>p.capture_key));
+      const toFlag=[...keep.values()].filter(p=>flagged.has(p.capture_key)&&(!p.ocr_status||p.ocr_status==='not_requested'));
+      for(let i=0;i<toFlag.length;i+=6) await Promise.all(toFlag.slice(i,i+6).map(p=>db.entities.StoredPropertyPhoto.update(p.id,ocrPending(user))));
       return respond({success:true,item:{id:item.id,name:item.name},created:rows.length,reused:existing.length,
         photos:keys.map(k=>({capture_key:k,id:keep.get(k)?.id||null}))});
     }

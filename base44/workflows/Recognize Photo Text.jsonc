@@ -1,0 +1,42 @@
+{
+  "name": "Recognize Photo Text",
+  "description": "Reads visible text from a tote photo once staff flag it for text recognition. Runs only for photos that just became pending; failed photos wait for a manual retry.",
+  "trigger": {
+    "config": {
+      "trigger_type": "entity",
+      "entity_name": "StoredPropertyPhoto",
+      "events": [
+        "create",
+        "update"
+      ]
+    },
+    "condition": "${ .trigger.data.ocr_status == \"pending\" and (.trigger.event_type == \"create\" or .trigger.old_data.ocr_status != \"pending\") }"
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "recognize_photo_text",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "recognize_text": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "storagePhotoOcr",
+            "args": {
+              "action": "process",
+              "photo_id": "${ .trigger.entity_id }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Recognize photo text",
+            "description": "One pass per request"
+          }
+        }
+      }
+    ]
+  }
+}
