@@ -64,8 +64,8 @@ const AuthenticatedApp = () => {
   if (authError) {
     if (authError.type === 'user_not_registered') {
       return <UserNotRegisteredError />;
-    } else if (authError.type === 'auth_required') {
-      return isPublicClientPath(location.pathname) ? null : <SignInRequired />;
+    } else if (authError.type === 'auth_required' && !isPublicClientPath(location.pathname)) {
+      return <SignInRequired />;
     } else if (authError.type === 'auth_check_failed' && !isPublicClientPath(location.pathname)) {
       return <AuthCheckFailed />;
     }
