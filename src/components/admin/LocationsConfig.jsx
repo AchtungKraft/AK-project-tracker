@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import ImageGallery from "../parts/ImageGallery";
+import RemoveLocationPanel from "@/components/storageMobile/locations/removal/RemoveLocationPanel";
 import { getLocationTypeConfig, getLocationTypeOptions } from "../inventory/locationTypeConfig";
 
 export default function LocationsConfig() {
@@ -64,13 +65,8 @@ export default function LocationsConfig() {
     },
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.Location.delete(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['locations'] });
-      toast.success('Location deleted');
-    },
-  });
+  // Removal goes through the secured storageLocationRemoval service (never a hard delete).
+  const [removingId, setRemovingId] = useState(null);
 
   const handleCreate = (e) => {
     e.preventDefault();
@@ -391,9 +387,12 @@ export default function LocationsConfig() {
                         {location.short_code && (
                           <span className="text-[10px] font-mono text-gray-500">[{location.short_code}]</span>
                         )}
-                        {!location.active && (
+                        {location.removal_state ? (
+                          <Badge variant="outline" className="text-xs bg-gray-800 text-red-400">Removed</Badge>
+                        ) : !location.active && (
                           <Badge variant="outline" className="text-xs bg-gray-800 text-gray-500">Inactive</Badge>
                         )}
+                        {location.system_key && <Badge variant="outline" className="text-xs border-amber-700 text-amber-400">System</Badge>}
                         {location.photos && location.photos.length > 0 && (
                           <Badge 
                             variant="outline" 
@@ -453,22 +452,20 @@ export default function LocationsConfig() {
                         <XIcon className="w-4 h-4" />
                       </Button>
                     </>
-                  ) : (
+                  ) : location.removal_state ? null : (
                     <>
-                      <Button size="icon" variant="ghost" 
+                      <Button size="icon" variant="ghost" disabled={!!location.system_key}
                               onClick={() => handleToggleActive(location)}
                               className="h-8 w-8 text-gray-400">
                         <span className="text-xs">{location.active ? '✓' : '○'}</span>
                       </Button>
-                      <Button size="icon" variant="ghost" 
+                      <Button size="icon" variant="ghost" disabled={!!location.system_key}
                               onClick={() => setEditing(location.id)}
                               className="h-8 w-8 text-blue-400">
                         <Edit2 className="w-4 h-4" />
                       </Button>
-                      <Button size="icon" variant="ghost" 
-                              onClick={() => {
-                                if (confirm('Delete this location?')) deleteMutation.mutate(location.id);
-                              }}
+                      <Button size="icon" variant="ghost" disabled={!!location.system_key} title="Remove location"
+                              onClick={() => setRemovingId(location.id)}
                               className="h-8 w-8 text-red-400">
                         <Trash2 className="w-4 h-4" />
                       </Button>
@@ -673,6 +670,7 @@ export default function LocationsConfig() {
         </div>
       </CardContent>
 
+      {removingId && <RemoveLocationPanel locationId={removingId} onClose={() => setRemovingId(null)} onRemoved={() => setRemovingId(null)} />}
       <ImageGallery
         isOpen={galleryOpen}
         images={galleryImages}

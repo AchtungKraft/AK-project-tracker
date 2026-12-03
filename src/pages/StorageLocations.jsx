@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Loader2, Plus, Printer, Search, X } from "lucide-react";
+import { ArrowLeft, Loader2, Plus, Printer, Search, Trash2, X } from "lucide-react";
+import RemoveLocationPanel from "@/components/storageMobile/locations/removal/RemoveLocationPanel";
+import UnassignedShortcut from "@/components/storageMobile/locations/UnassignedShortcut";
 import { Button } from "@/components/ui/button";
 import StorageGate from "@/components/storageMobile/StorageGate";
 import LocationSearchList from "@/components/storageMobile/locations/LocationSearchList";
@@ -23,7 +25,9 @@ export default function StorageLocations() {
   const openPrint = useOpenLocationPrint('/storage/locations?select=1');
 
   const toggle = (l) => setChecked((prev) => { const n = new Set(prev); n.has(l.id) ? n.delete(l.id) : n.add(l.id); return n; });
-  const onPick = (l) => (selecting ? toggle(l) : navigate(locationUrl(l.id)));
+  const [removeMode, setRemoveMode] = useState(false);
+  const [removingId, setRemovingId] = useState(null);
+  const onPick = (l) => (selecting ? toggle(l) : removeMode ? setRemovingId(l.id) : navigate(locationUrl(l.id)));
   const stopSelecting = () => { setSelecting(false); setChecked(new Set()); };
 
   return (
@@ -45,9 +49,18 @@ export default function StorageLocations() {
             <span>Tap locations to print stickers · {checked.size} selected</span>
             <button type="button" onClick={stopSelecting} className="text-gray-400 underline">Cancel</button>
           </div>
+        ) : removeMode ? (
+          <div className="flex items-center justify-between rounded-xl border border-red-900/50 bg-red-950/20 px-3 py-2 text-sm text-red-200">
+            <span>Tap the location to remove</span>
+            <button type="button" onClick={() => setRemoveMode(false)} className="text-gray-400 underline">Done</button>
+          </div>
         ) : (
-          <button type="button" onClick={() => setSelecting(true)} className="flex items-center gap-2 text-sm text-gray-300 py-1"><Printer className="w-4 h-4" /> Select stickers to print</button>
+          <div className="flex flex-wrap items-center gap-x-5">
+            <button type="button" onClick={() => setSelecting(true)} className="flex items-center gap-2 text-sm text-gray-300 py-1"><Printer className="w-4 h-4" /> Select stickers to print</button>
+            <button type="button" onClick={() => setRemoveMode(true)} className="flex items-center gap-2 text-sm text-gray-300 py-1"><Trash2 className="w-4 h-4" /> Remove a location</button>
+          </div>
         )}
+        {!selecting && !removeMode && <UnassignedShortcut locations={locations} />}
         <div className="rounded-xl border border-gray-800 bg-gray-950 overflow-hidden">
           {isLoading ? <div className="flex items-center justify-center gap-2 py-10 text-gray-400"><Loader2 className="w-4 h-4 animate-spin" /> Loading locations…</div>
             : isError ? <p className="p-6 text-center text-amber-400">{error.message}</p>
@@ -61,6 +74,7 @@ export default function StorageLocations() {
           </Button>
         </div>
       )}
+      {removingId && <RemoveLocationPanel locationId={removingId} onClose={() => setRemovingId(null)} onRemoved={() => setRemovingId(null)} />}
       {creating && <LocationForm mode="create" locations={locations} onClose={() => setCreating(false)} onSaved={(l) => navigate(`${locationUrl(l.id)}&created=1`)} />}
     </StorageGate>
   );

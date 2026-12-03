@@ -17,7 +17,7 @@ export default function StorageNavigatePanel({
   inventoryItems, containers = [], onOpenPutAway, onOpenAssignLocation, onOpenDocumentBox,
 }) {
   const [locQuery, setLocQuery] = useState('');
-  const resolveLocation = (id) => locations.find(l => l.id === id);
+  const resolveLocation = (id) => locations.find(l => l.id === id && l.active !== false);
   const favLocs = favorites.map(resolveLocation).filter(Boolean);
   const recentLocs = recents.filter(id => !favorites.includes(id)).map(resolveLocation).filter(Boolean).slice(0, 6);
   const rootLocations = locations.filter(l => !l.parent_id && l.active).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));

@@ -44,6 +44,7 @@ import ShopAssignLocation from "./ShopAssignLocation";
 import ResizableSidebar from "./locations/ResizableSidebar";
 import LocationManageBar from "./locations/LocationManageBar";
 import LocationForm from "@/components/storageMobile/locations/LocationForm";
+import RemoveLocationPanel from "@/components/storageMobile/locations/removal/RemoveLocationPanel";
 
 const STORAGE_KEY = 'achtung_inventory_locations_state';
 
@@ -133,6 +134,7 @@ export default function InventoryLocations({ onPartClick, urlLocationId }) {
   const [putAwayOpen, setPutAwayOpen] = useState(false);
   const [assignLocationOpen, setAssignLocationOpen] = useState(false);
   const [locationForm, setLocationForm] = useState(null); // { mode: 'edit'|'create', location?, parentId? }
+  const [removeLocationId, setRemoveLocationId] = useState(null);
   const [assignPartId, setAssignPartId] = useState(null);
   const openAssignLocation = (part = null) => { setAssignPartId(part?.id || null); setAssignLocationOpen(true); };
 
@@ -536,6 +538,8 @@ export default function InventoryLocations({ onPartClick, urlLocationId }) {
         onMoveFromContainer={handleStartMoveFromContainer}
         onPartClick={onPartClick} onOpenGallery={openGallery} partActions={partActions}
         getInventoryStats={getInventoryStats} getInventoryItemId={getInventoryItemId} />}
+      {removeLocationId && <RemoveLocationPanel locationId={removeLocationId} onClose={() => setRemoveLocationId(null)}
+        onRemoved={() => { setRemoveLocationId(null); setSelectedLocationId(null); }} />}
       {locationForm && <LocationForm dialog={!isMobile} mode={locationForm.mode} location={locationForm.location}
         defaultParentId={locationForm.parentId || null} locations={locations.filter(l => l.active !== false)}
         onClose={() => setLocationForm(null)}
@@ -710,7 +714,8 @@ export default function InventoryLocations({ onPartClick, urlLocationId }) {
                     onMoveFromLocation={handleStartMoveFromLocation}
                     onPrintQR={printLocationQR}
                     onEditLocation={(loc) => setLocationForm({ mode: 'edit', location: loc })}
-                    onAddSublocation={(loc) => setLocationForm({ mode: 'create', parentId: loc.id })} />
+                    onAddSublocation={(loc) => setLocationForm({ mode: 'create', parentId: loc.id })}
+                    onRemoveLocation={(loc) => setRemoveLocationId(loc.id)} />
                 </div>
               )}
               {showingNeedsPlacement && <div className="px-3 py-2 bg-amber-950/20 border-b border-amber-800/30 flex gap-2 items-center">
@@ -845,7 +850,8 @@ export default function InventoryLocations({ onPartClick, urlLocationId }) {
                         onMoveFromLocation={handleStartMoveFromLocation}
                         onPrintQR={printLocationQR} selectedContainerId={selectedContainer?.id} flashId={flashId}
                         onEditLocation={(loc) => setLocationForm({ mode: 'edit', location: loc })}
-                        onAddSublocation={(loc) => setLocationForm({ mode: 'create', parentId: loc.id })} />
+                        onAddSublocation={(loc) => setLocationForm({ mode: 'create', parentId: loc.id })}
+                        onRemoveLocation={(loc) => setRemoveLocationId(loc.id)} />
                     </div>
                     {renderLocationContent()}
                     {filteredParts.length > 0 && (

@@ -28,6 +28,7 @@ export default function LocationDetailPanel({
   onMoveFromLocation,
   onEditLocation,
   onAddSublocation,
+  onRemoveLocation,
   selectedContainerId,
   flashId,
 }) {
@@ -125,7 +126,7 @@ export default function LocationDetailPanel({
       {!isLegacyUnassigned && (
         <LocationHeaderActions location={location} isFavorite={isFavorite} canMoveStock={directItems.length > 0}
           onToggleFavorite={onToggleFavorite} onEdit={onEditLocation} onAddSublocation={onAddSublocation}
-          onPrintQR={onPrintQR} onCreateContainer={onCreateContainer} onMoveFromLocation={onMoveFromLocation} />
+          onPrintQR={onPrintQR} onCreateContainer={onCreateContainer} onMoveFromLocation={onMoveFromLocation} onRemove={onRemoveLocation} />
       )}
 
       {/* Project badge — visible if project storage */}

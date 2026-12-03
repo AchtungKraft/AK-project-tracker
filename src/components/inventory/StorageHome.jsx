@@ -30,7 +30,7 @@ export default function StorageHome({
 }) {
   const [browseOpen, setBrowseOpen] = useState(false);
 
-  const resolveLocation = (id) => locations.find(l => l.id === id);
+  const resolveLocation = (id) => locations.find(l => l.id === id && l.active !== false);
   const favLocs = favorites.map(resolveLocation).filter(Boolean);
   const recentLocs = recents
     .filter(id => !favorites.includes(id))

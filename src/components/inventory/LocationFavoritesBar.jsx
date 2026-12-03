@@ -17,7 +17,7 @@ export default function LocationFavoritesBar({
 }) {
   if (favorites.length === 0 && recents.length === 0) return null;
 
-  const resolveLocation = (id) => locations.find(l => l.id === id);
+  const resolveLocation = (id) => locations.find(l => l.id === id && l.active !== false);
   
   // Show favorites first, then recents that aren't favorites (limit total to 8)
   const favLocs = favorites.map(resolveLocation).filter(Boolean);

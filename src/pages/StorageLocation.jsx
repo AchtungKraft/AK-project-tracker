@@ -6,7 +6,8 @@ import StorageGate from "@/components/storageMobile/StorageGate";
 import LocationDetailActions from "@/components/storageMobile/locations/LocationDetailActions";
 import LocationTotesList from "@/components/storageMobile/locations/LocationTotesList";
 import LocationForm from "@/components/storageMobile/locations/LocationForm";
-import ArchiveLocationPanel from "@/components/storageMobile/locations/ArchiveLocationPanel";
+import RemoveLocationPanel from "@/components/storageMobile/locations/removal/RemoveLocationPanel";
+import RemovedLocationNotice from "@/components/storageMobile/locations/removal/RemovedLocationNotice";
 import PutAwaySession from "@/components/storageMobile/locations/PutAwaySession";
 import LocationCreatedCard from "@/components/storageMobile/locations/LocationCreatedCard";
 import useLocationTree from "@/components/storageMobile/locations/useLocationTree";
@@ -43,9 +44,11 @@ function Detail({ id, created }) {
       </div>
     );
   }
-  const { location: loc, path, children, totes, dependencies } = data;
+  const { location: loc, path, children, totes } = data;
   const fullPath = path.map((p) => p.name).join(' / ');
   const close = () => setOpen(null);
+  if (loc.removal_state) return <RemovedLocationNotice location={loc} path={fullPath} />;
+  const system = !!loc.system_key;
 
   return (
     <div className="space-y-4">
@@ -62,8 +65,9 @@ function Detail({ id, created }) {
       </div>
       {created && loc.active && <LocationCreatedCard name={loc.location_area} onPrint={() => openPrint([loc], all.length ? all : [loc])}
         onAddChild={() => setOpen('child')} onPutAway={() => setOpen('putaway')} onDone={onDone} />}
-      {loc.active && <LocationDetailActions onPutAway={() => setOpen('putaway')} onPrint={() => openPrint([loc], all.length ? all : [loc])}
-        onEdit={() => setOpen('edit')} onAddChild={() => setOpen('child')} onArchive={() => setOpen('archive')} />}
+      {system && <p className="text-sm text-amber-200 rounded-xl border border-amber-800/40 bg-amber-950/20 p-3">System location. Totes and stock land here when their location is removed. Open a tote and use Move Tote to put it away.</p>}
+      {loc.active && <LocationDetailActions system={system} onPutAway={() => setOpen('putaway')} onPrint={() => openPrint([loc], all.length ? all : [loc])}
+        onEdit={() => setOpen('edit')} onAddChild={() => setOpen('child')} onRemove={() => setOpen('remove')} />}
       {children.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-sm font-semibold text-gray-300">Sublocations ({children.length})</h2>
@@ -84,7 +88,7 @@ function Detail({ id, created }) {
         <LocationForm mode={open === 'edit' ? 'edit' : 'create'} location={loc} defaultParentId={open === 'child' ? loc.id : null}
           locations={all} onClose={close} onSaved={(saved) => { if (open === 'child') navigate(`${locationUrl(saved.id)}&created=1`); }} />
       )}
-      {open === 'archive' && <ArchiveLocationPanel location={loc} dependencies={dependencies} onClose={close} onArchived={() => navigate('/storage/locations')} />}
+      {open === 'remove' && <RemoveLocationPanel locationId={loc.id} onClose={close} onRemoved={() => navigate('/storage/locations')} />}
       {open === 'putaway' && <PutAwaySession location={loc} path={fullPath} onClose={close} />}
     </div>
   );
