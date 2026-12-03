@@ -14,11 +14,14 @@ import EntryDetailInfo from "./EntryDetailInfo";
 import EntryDetailActions from "./EntryDetailActions";
 import EntryPhotoGrid from "./EntryPhotoGrid";
 import ItemRecognizedText from "./ItemRecognizedText";
+import DeleteContentDialog from "./DeleteContentDialog";
+import { photoRemovalActions } from "../actions/storageActions";
 import { EXTRACT_ACTION, useExtractText } from "@/components/inventory/photos/ocr/useExtractText";
 import { useOcrPolling } from "@/components/inventory/photos/ocr/useOcrPolling";
 import { ocrBusy } from "@/lib/photoOcrApi";
 
 const SELECT_ACTIONS = [{ key: 'separate', label: 'Separate Photos', primary: true }, EXTRACT_ACTION];
+const PHOTO_DIALOGS = ['separate', 'unsort', 'delete_photos'];
 
 /** One physical item: its photos, facts and actions. Built from live data, so it is always current. */
 export default function EntryDetailSheet({ tote, itemId, seed, initialAction, onClose, variant = 'screen' }) {
@@ -55,11 +58,14 @@ export default function EntryDetailSheet({ tote, itemId, seed, initialAction, on
   }), [itemId, entry, seed, first, query.filteredTotal, query.photos.length]);
 
   const toggle = useCallback((id) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; }), []);
-  const endSelect = useCallback(() => { setSelecting(false); setSelected(new Set()); setDialog(null); }, []);
-  const organizeTarget = dialog === 'separate' ? query.photos.filter((p) => selected.has(p.id)) : (query.photos.length ? query.photos : [entryAsPhoto(item)]);
+  const [viewerTarget, setViewerTarget] = useState(null);
+  const endSelect = useCallback(() => { setSelecting(false); setSelected(new Set()); setDialog(null); setViewerTarget(null); }, []);
+  const organizeTarget = viewerTarget || (PHOTO_DIALOGS.includes(dialog) ? query.photos.filter((p) => selected.has(p.id)) : (query.photos.length ? query.photos : [entryAsPhoto(item)]));
+  const selectActions = [...SELECT_ACTIONS, ...photoRemovalActions({ unsorted: 0, groups: [{ selected: selected.size, tracked: item.inventory_linked }] })];
+  const onViewerAction = (key, photo) => { setViewer(null); setViewerTarget([photo]); setDialog(key); };
   const onAction = (key) => (key === 'separate' || key === 'ocr' ? setSelecting(true) : setDialog(key));
   const extract = useExtractText(endSelect);
-  const onSelectAction = (key) => (key === 'ocr' ? extract.mutate([...selected]) : setDialog('separate'));
+  const onSelectAction = (key) => (key === 'ocr' ? extract.mutate([...selected]) : setDialog(key));
   useOcrPolling(query.photos.some((p) => ocrBusy(p.ocr_status)));
 
   // Mobile: dedicated full-screen item screen. Desktop: side drawer over the tote, which stays mounted
@@ -89,18 +95,19 @@ export default function EntryDetailSheet({ tote, itemId, seed, initialAction, on
         <EntryPhotoGrid query={query} selecting={selecting} selected={selected} onOpen={setViewer} onToggle={toggle} />
         {selecting && (
           <SelectionToolbar placement="sheet" count={selected.size} loaded={query.photos.length} total={query.photos.length}
-            scopeLabel="this item's photos" onCancel={endSelect} actions={SELECT_ACTIONS} onAction={onSelectAction}
+            scopeLabel="this item's photos" onCancel={endSelect} actions={selectActions} onAction={onSelectAction}
             hint="Tap photos to separate them or extract their text." />
         )}
         <EntryDetailInfo entry={entry} item={item} tote={tote} />
         <ItemRecognizedText photos={query.photos} onOpen={setViewer} />
         {!selecting && <EntryDetailActions item={item} onAction={onAction} />}
       </div>
-      {viewer != null && <PhotoViewer photos={query.photos} index={viewer} total={query.photos.length} hasMore={false} loadMore={() => {}} onIndex={setViewer} onClose={() => setViewer(null)} />}
+      {viewer != null && <PhotoViewer photos={query.photos} index={viewer} total={query.photos.length} hasMore={false} loadMore={() => {}} onIndex={setViewer} onClose={() => setViewer(null)} onAction={onViewerAction} />}
+      {dialog === 'delete_content' && <DeleteContentDialog toteId={tote.id} entryId={itemId} onClose={() => setDialog(null)} onDone={onClose} />}
       {dialog === 'capture' && <QuickCaptureDialog container={tote} target={{ id: itemId, name: item.name }} onClose={() => setDialog(null)} />}
       {dialog !== 'capture' && (
         <SelectionDialogs tote={tote} dialog={dialog} photos={organizeTarget} moveEntries={[item]} movePhotos={[]}
-          onClose={() => setDialog(null)} onDone={dialog === 'move' ? onClose : endSelect} />
+          onClose={() => { setDialog(null); setViewerTarget(null); }} onDone={dialog === 'move' ? onClose : endSelect} />
       )}
     </>,
   );

@@ -13,6 +13,7 @@ export function useOrganizeRunner(containerId, onDone) {
     qc.invalidateQueries({ queryKey: ['storageLastOrganize', containerId] }),
     qc.invalidateQueries({ queryKey: ['storageMobileContainer', containerId] }),
     qc.invalidateQueries({ queryKey: ['storageMobileSearch'] }),
+    qc.invalidateQueries({ queryKey: ['storageContainerCounts'] }),
   ]).catch(() => {}), [qc, containerId]);
   const run = useCallback(async (fn, message) => {
     setBusy(true); setError(null);

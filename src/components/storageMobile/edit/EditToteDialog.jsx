@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
+import { useIsAdmin } from "@/lib/clientAccounts";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/lib/notify";
@@ -18,8 +19,9 @@ const fieldFor = (e) => OWNER_CODES.includes(e.code) || /client|project|owner/i.
   : /category/i.test(e.message) ? 'category' : /name/i.test(e.message) ? 'name' : 'general';
 
 /** Routine tote editing, separate from printing. `tote` is the Storage Mobile tote summary. */
-export default function EditToteDialog({ tote, onClose }) {
+export default function EditToteDialog({ tote, onClose, onDelete }) {
   const qc = useQueryClient();
+  const isAdmin = useIsAdmin();
   const [form, setForm] = useState(() => ({
     name: tote.name || '', description: tote.description || '', categoryId: tote.storage_category_id || null,
     project: tote.project_id ? { id: tote.project_id, name: tote.project_name || 'Project', client: tote.project_id && !tote.owner_client_account_id ? tote.client_name : '' } : null,
@@ -80,6 +82,15 @@ export default function EditToteDialog({ tote, onClose }) {
                 to={{ client: form.client?.name || form.project?.client, project: form.project?.name }} />}
               {inherited && <InheritedItemsReview items={inherited} acknowledged={ack} onAcknowledge={setAck} />}
               {errors.general && <p className="text-sm text-red-400">{errors.general}</p>}
+              {isAdmin && onDelete && (
+                <div className="border-t border-gray-800 pt-3">
+                  <button type="button" onClick={onDelete} disabled={busy}
+                    className="flex h-11 w-full items-center justify-center gap-1.5 rounded-md border border-red-900/70 text-sm font-medium text-red-300 active:bg-red-950/40">
+                    <Trash2 className="w-4 h-4" /> Delete Tote / Box
+                  </button>
+                  <p className="mt-1 text-[11px] text-gray-500">Admins only. Totes with inventory, reservations or pending moves cannot be deleted.</p>
+                </div>
+              )}
             </div>
             <div className="p-4 border-t border-gray-800 flex gap-2" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)' }}>
               <Button variant="outline" onClick={onClose} disabled={busy} className="flex-1 h-11">Cancel</Button>

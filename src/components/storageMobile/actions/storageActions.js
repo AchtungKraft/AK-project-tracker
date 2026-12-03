@@ -1,4 +1,4 @@
-import { ArrowRightLeft, BadgeCheck, Camera, Eye, Layers, Pencil, Split } from "lucide-react";
+import { ArrowRightLeft, BadgeCheck, Camera, Eye, Inbox, Layers, Pencil, Split, Trash2 } from "lucide-react";
 
 /**
  * One action vocabulary for every Storage Mobile screen.
@@ -21,6 +21,18 @@ export function itemActions(item, { includeOpen = false } = {}) {
     def('identify', item.identified ? 'Change Part Match' : 'Identify as Part', BadgeCheck),
     def('separate', 'Separate Photos', Split, item.size > 1 ? {} : { disabled: true, reason: 'This item has one photo; there is nothing to separate.' }),
     move('Move to Tote'),
+  ];
+}
+
+/** Photo-level removal actions: Remove from Content (keeps the photo) and Delete Photo (soft delete). */
+export function photoRemovalActions(sel) {
+  const count = sel.unsorted + sel.groups.reduce((n, g) => n + (g.selected || 0), 0);
+  if (!count) return [];
+  const tracked = sel.groups.some((g) => g.tracked);
+  const lock = tracked ? { disabled: true, reason: 'Photos of tracked inventory items are managed from Parts Tracker.' } : {};
+  return [
+    ...(sel.groups.length ? [def('unsort', 'Remove from Content', Inbox, lock)] : []),
+    def('delete_photos', count === 1 ? 'Delete Photo' : 'Delete Photos', Trash2, lock),
   ];
 }
 

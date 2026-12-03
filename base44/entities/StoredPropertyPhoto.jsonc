@@ -7,11 +7,11 @@
         "string",
         "null"
       ],
-      "description": "Content entry this photo belongs to. Null = unsorted photo saved directly to the container (quick capture). Changed only by storagePhotoOrganize (group / separate / undo)."
+      "description": "Content entry this photo belongs to. Null = unsorted photo saved directly to the container (quick capture). Changed only by storagePhotoOrganize (group / separate / undo) and storageDeletion (Delete Content keeping photos)."
     },
     "file_uri": {
       "type": "string",
-      "description": "Private Base44 file URI of the original upload; never a public or signed URL. Never changed by organizing."
+      "description": "Private Base44 file URI of the original upload; never a public or signed URL. Never changed by organizing or deletion; files are never removed because other records may share them."
     },
     "thumbnail_uri": {
       "type": [
@@ -87,7 +87,29 @@
     },
     "archived": {
       "type": "boolean",
-      "default": false
+      "default": false,
+      "description": "True = deleted photo (soft delete). Hidden from every active view and count; the record and file are kept."
+    },
+    "deleted_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When the photo was deleted (Delete Photo, Delete Content or Delete Tote / Box)"
+    },
+    "deleted_by": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "deletion_event_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "StorageCustodyEvent that recorded the deletion"
     },
     "ocr_status": {
       "type": [

@@ -60,7 +60,7 @@
     },
     "short_code": {
       "type": "string",
-      "description": "Permanent printed identifier. New containers: YY_TYPE_NNNNNN issued by the global counter. Never regenerated."
+      "description": "Permanent printed identifier. New containers: YY_TYPE_NNNNNN issued by the global counter. Never regenerated, never reissued after deletion."
     },
     "global_sequence": {
       "type": "integer",
@@ -106,7 +106,7 @@
         "archived"
       ],
       "default": "active",
-      "description": "Container status"
+      "description": "Container status. archived = deleted tote / box: kept for history; its QR resolves to 'no longer active' and its number is never reused."
     },
     "active": {
       "type": "boolean",
@@ -121,6 +121,27 @@
     "last_verified_by": {
       "type": "string",
       "description": "Full name of person who last verified the contents"
+    },
+    "deleted_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When an administrator deleted this tote / box (soft delete via storageDeletion)"
+    },
+    "deleted_by": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "deletion_event_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "StorageCustodyEvent that recorded the deletion"
     }
   },
   "required": [

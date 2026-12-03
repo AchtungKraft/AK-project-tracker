@@ -5,13 +5,14 @@ import { ChevronLeft, ChevronRight, Loader2, X } from "lucide-react";
 import { fetchPhotoOriginal } from "@/lib/totePhotoApi";
 import { useZoomPan } from "./useZoomPan";
 import PhotoViewerInfo from "./PhotoViewerInfo";
+import PhotoViewerActions from "./PhotoViewerActions";
 
 const originalQuery = (id) => ({
   queryKey: ['storagePhotoOriginal', id], queryFn: () => fetchPhotoOriginal(id), staleTime: 10 * 60_000, retry: 1,
 });
 
 /** Full-screen, image-first viewer. Originals load only here, one at a time. */
-export default function PhotoViewer({ photos, index, total, hasMore, loadMore, onIndex, onClose }) {
+export default function PhotoViewer({ photos, index, total, hasMore, loadMore, onIndex, onClose, onAction }) {
   const qc = useQueryClient();
   const photo = photos[index];
   const [waitingNext, setWaitingNext] = useState(false);
@@ -70,6 +71,7 @@ export default function PhotoViewer({ photos, index, total, hasMore, loadMore, o
         </>}
       </div>
       <PhotoViewerInfo photo={photo} />
+      <PhotoViewerActions photo={photo} onAction={onAction} />
     </div>,
     document.body,
   );

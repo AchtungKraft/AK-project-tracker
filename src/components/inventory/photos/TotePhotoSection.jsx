@@ -8,7 +8,7 @@ import OrganizeUndoBar from "./organize/OrganizeUndoBar";
 import { selectionInfo } from "./organize/selectionInfo";
 import SelectionToolbar from "@/components/storageMobile/actions/SelectionToolbar";
 import SelectionDialogs from "@/components/storageMobile/actions/SelectionDialogs";
-import { selectionActions } from "@/components/storageMobile/actions/storageActions";
+import { photoRemovalActions, selectionActions } from "@/components/storageMobile/actions/storageActions";
 import { EXTRACT_ACTION, useExtractText } from "./ocr/useExtractText";
 import { useOcrPolling } from "./ocr/useOcrPolling";
 import { ocrBusy } from "@/lib/photoOcrApi";
@@ -31,7 +31,7 @@ export default function TotePhotoSection({ container, onOpenItem }) {
   const mobile = !!onOpenItem;
   const actions = useMemo(() => {
     const list = selectionActions(info, { photoLevel: true, canOpen: mobile, canMove: mobile });
-    return list.length ? [...list, EXTRACT_ACTION] : list;
+    return list.length ? [...list, EXTRACT_ACTION, ...photoRemovalActions(info)] : list;
   }, [info, mobile]);
   useOcrPolling(photos.some((p) => ocrBusy(p.ocr_status)));
 
@@ -41,7 +41,10 @@ export default function TotePhotoSection({ container, onOpenItem }) {
     return n;
   }), []);
   const changeFilter = (f) => { setFilter(f); setSelected(new Set()); setViewerIndex(null); };
-  const endSelect = useCallback(() => { setSelecting(false); setSelected(new Set()); setDialog(null); }, []);
+  // Photos acted on from the viewer (one photo) instead of the selection.
+  const [viewerTarget, setViewerTarget] = useState(null);
+  const endSelect = useCallback(() => { setSelecting(false); setSelected(new Set()); setDialog(null); setViewerTarget(null); }, []);
+  const onViewerAction = (key, photo) => { setViewerIndex(null); setViewerTarget([photo]); setDialog(key); };
   const extract = useExtractText(endSelect);
   const onAction = (key) => {
     if (key === 'ocr') return extract.mutate(selectedPhotos.map((p) => p.id));
@@ -70,10 +73,10 @@ export default function TotePhotoSection({ container, onOpenItem }) {
       )}
       {viewerIndex != null && viewerIndex >= 0 && (
         <PhotoViewer photos={photos} index={viewerIndex} total={query.filteredTotal} hasMore={!!query.hasNextPage}
-          loadMore={() => query.fetchNextPage()} onIndex={setViewerIndex} onClose={() => setViewerIndex(null)} />
+          loadMore={() => query.fetchNextPage()} onIndex={setViewerIndex} onClose={() => setViewerIndex(null)} onAction={onViewerAction} />
       )}
-      <SelectionDialogs tote={container} dialog={dialog} photos={selectedPhotos} moveEntries={moveEntries} movePhotos={movePhotos}
-        onClose={() => setDialog(null)} onDone={endSelect} />
+      <SelectionDialogs tote={container} dialog={dialog} photos={viewerTarget || selectedPhotos} moveEntries={moveEntries} movePhotos={movePhotos}
+        onClose={() => { setDialog(null); setViewerTarget(null); }} onDone={endSelect} />
     </section>
   );
 }

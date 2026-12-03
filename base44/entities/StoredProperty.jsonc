@@ -80,7 +80,8 @@
         "installed",
         "disposed",
         "converted_to_inventory",
-        "retired"
+        "retired",
+        "deleted"
       ],
       "enumColors": [
         "green",
@@ -89,10 +90,11 @@
         "purple",
         "red",
         "yellow",
-        "gray"
+        "gray",
+        "red"
       ],
       "default": "in_storage",
-      "description": "retired = entry left with no photos after photo organizing. Kept (never deleted) so Undo and history can restore it."
+      "description": "retired = entry left with no photos after photo organizing or photo deletion. deleted = content entry deleted by staff (Delete Content or Delete Tote / Box). Both are kept (never destroyed) for history; retired_at/by/reason record when and why."
     },
     "retired_at": {
       "type": [

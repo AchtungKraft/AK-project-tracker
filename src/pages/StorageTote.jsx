@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRightLeft, Camera, Loader2, Pencil, Printer } from "lucide-react";
 import EditToteDialog from "@/components/storageMobile/edit/EditToteDialog";
@@ -11,6 +11,9 @@ import MoveToteDialog from "@/components/storageMobile/MoveToteDialog";
 import ToteContentsSection from "@/components/storageMobile/ToteContentsSection";
 import QuickCaptureDialog from "@/components/inventory/capture/QuickCaptureDialog";
 import { storageMobile, rememberTote } from "@/lib/storageMobileApi";
+import DeleteToteDialog from "@/components/storageMobile/edit/DeleteToteDialog";
+import { TOTE_QUERY_KEYS } from "@/lib/toteEditApi";
+import { toast } from "@/lib/notify";
 
 /** Photo-first tote screen for the shop floor. Remounts only when the tote changes, not when ?item= changes. */
 export default function StorageTote() {
@@ -22,6 +25,7 @@ export default function StorageTote() {
 function ToteScreen({ id }) {
   const [params, setParams] = useSearchParams();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(() => params.get('do')); // 'capture' | 'move' | null
   const { data: tote, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['storageMobileContainer', id],
@@ -66,7 +70,16 @@ function ToteScreen({ id }) {
         </div>
         <ToteContentsSection key={tote.id} tote={tote} />
         {open === 'capture' && <QuickCaptureDialog container={tote} onClose={() => { close(); refetch(); }} />}
-        {open === 'edit' && <EditToteDialog tote={tote} onClose={close} />}
+        {open === 'edit' && <EditToteDialog tote={tote} onClose={close} onDelete={() => setOpen('delete')} />}
+        {open === 'delete' && (
+          <DeleteToteDialog tote={tote} onClose={close}
+            onDeleted={async () => {
+              toast.success(`Deleted ${tote.short_code || tote.name}`);
+              navigate('/storage', { replace: true });
+              TOTE_QUERY_KEYS.forEach((k) => qc.removeQueries({ queryKey: [k, tote.id] }));
+              TOTE_QUERY_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+            }} />
+        )}
         {open === 'print' && <PrintStickersDialog tote={tote} onClose={() => { close(); refetch(); }} />}
         {open === 'move' && (
           <MoveToteDialog tote={tote} onClose={close}
