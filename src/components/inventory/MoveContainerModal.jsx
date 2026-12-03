@@ -79,6 +79,7 @@ export default function MoveContainerModal({ container, onClose, locations = [],
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['storageContainers'] });
       queryClient.invalidateQueries({ queryKey: ['storedPropertyContainer', container.id] });
+      queryClient.invalidateQueries({ queryKey: ['storageMobileContainer', container.id] });
       queryClient.invalidateQueries({ predicate: (q) => Array.isArray(q.queryKey) && q.queryKey[0] === 'inventoryItems' });
       queryClient.invalidateQueries({ queryKey: ['locations'] });
       queryClient.invalidateQueries({ queryKey: ['inventoryTransfers'] });

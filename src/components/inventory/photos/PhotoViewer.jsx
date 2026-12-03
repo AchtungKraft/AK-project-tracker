@@ -43,7 +43,7 @@ export default function PhotoViewer({ photos, index, total, hasMore, loadMore, o
   const stop = { onTouchStart: (e) => e.stopPropagation(), onTouchEnd: (e) => e.stopPropagation() };
   const navBtn = "absolute top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-black/60 text-white flex items-center justify-center disabled:opacity-0";
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex flex-col bg-black text-white" role="dialog" aria-modal="true" aria-label="Photo viewer">
+    <div className="fixed inset-0 z-[100] flex flex-col bg-black text-white pointer-events-auto" role="dialog" aria-modal="true" aria-label="Photo viewer">
       <div className="shrink-0 flex items-center gap-2 px-2 py-2 border-b border-white/10" style={{ paddingTop: 'calc(0.5rem + env(safe-area-inset-top, 0px))' }}>
         <button type="button" onClick={onClose} aria-label="Close viewer" className="w-11 h-11 rounded-full flex items-center justify-center hover:bg-white/10">
           <X className="w-6 h-6" />

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRightLeft, Camera, Loader2, Printer } from "lucide-react";
+import { ArrowRightLeft, Camera, Loader2, Pencil, Printer } from "lucide-react";
+import EditToteDialog from "@/components/storageMobile/edit/EditToteDialog";
 import PrintStickersDialog from "@/components/storageMobile/print/PrintStickersDialog";
 import { Button } from "@/components/ui/button";
 import StorageGate from "@/components/storageMobile/StorageGate";
@@ -56,12 +57,16 @@ function ToteScreen({ id }) {
           <Button variant="outline" onClick={() => setOpen('move')} className="h-11 px-3 text-sm gap-1.5">
             <ArrowRightLeft className="w-4 h-4" /> Move Tote
           </Button>
-          <Button variant="outline" onClick={() => setOpen('print')} className="h-11 px-3 text-sm" aria-label="Print Label" title="Print Label">
+          <Button variant="outline" onClick={() => setOpen('edit')} className="h-11 px-3 text-sm" aria-label="Edit Tote" title="Edit Tote">
+            <Pencil className="w-4 h-4" />
+          </Button>
+          <Button variant="outline" onClick={() => setOpen('print')} className="h-11 px-3 text-sm" aria-label="Print Sticker" title="Print Sticker">
             <Printer className="w-4 h-4" />
           </Button>
         </div>
         <ToteContentsSection key={tote.id} tote={tote} />
         {open === 'capture' && <QuickCaptureDialog container={tote} onClose={() => { close(); refetch(); }} />}
+        {open === 'edit' && <EditToteDialog tote={tote} onClose={close} />}
         {open === 'print' && <PrintStickersDialog tote={tote} onClose={() => { close(); refetch(); }} />}
         {open === 'move' && (
           <MoveToteDialog tote={tote} onClose={close}

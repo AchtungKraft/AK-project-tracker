@@ -5,7 +5,7 @@ export function itemMeta(item) {
   if (item.kind === 'photo') return 'Unsorted photo';
   return [
     plural(item.photo_count, 'photo'),
-    item.quantity != null ? `Qty ${item.quantity}` : null,
+    item.quantity != null ? `Qty ${item.quantity}` : 'Not counted',
   ].filter(Boolean).join(' · ');
 }
 

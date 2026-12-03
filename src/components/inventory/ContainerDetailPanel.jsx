@@ -12,11 +12,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
 import { getContainerTypeConfig } from "./containerTypeConfig";
 import ToteLabelPrintButton from "./labels/ToteLabelPrintButton";
-import LocationBreadcrumb from "./LocationBreadcrumb";
 import StoragePartRow from "./StoragePartRow";
-import ContainerStoredProperty, { fetchStoredPropertyForContainer } from "./ContainerStoredProperty";
-import CapturePhotosAction, { UnsortedPhotoBadge } from "./capture/CapturePhotosAction";
-import TotePhotoSection from "./photos/TotePhotoSection";
+import CapturePhotosAction from "./capture/CapturePhotosAction";
+import AddContentsAction from "./AddContentsAction";
+import ToteHeader from "@/components/storageMobile/ToteHeader";
+import ToteContentsSection from "@/components/storageMobile/ToteContentsSection";
+import { useToteContents } from "@/components/storageMobile/contents/useToteContents";
+import EditToteDialog from "@/components/storageMobile/edit/EditToteDialog";
+import { useIsMobile } from "@/components/mobile/useIsMobile";
+import { storageMobile } from "@/lib/storageMobileApi";
 
 export default function ContainerDetailPanel({
   container, locations, inventoryItems, parts, projects, vendors,
@@ -43,15 +47,17 @@ export default function ContainerDetailPanel({
   const containedPartIds = new Set(containedItems.map(i => i.part_id));
   const containedParts = parts.filter(p => containedPartIds.has(p.id));
   const totalUnits = containedItems.reduce((s, i) => s + (i.quantity_on_hand || 0), 0);
-  // Box-only property query shares a cache with ContainerStoredProperty.
-  // Property counts never mutate or inflate Parts Tracker inventory.
-  const { data: storedGroups = [], isLoading: propertyLoading, isError: propertyError } = useQuery({
-    queryKey: ['storedPropertyContainer', container.id],
-    queryFn: () => fetchStoredPropertyForContainer(container.id),
-    staleTime: 20_000, refetchOnWindowFocus: false, retry: 1,
+  // Same tote summary and contents read model as Storage Mobile, so both show identical metadata and counts.
+  // Documented contents never mutate or inflate Parts Tracker inventory.
+  const isMobile = useIsMobile();
+  const [editing, setEditing] = useState(false);
+  const { data: summary } = useQuery({
+    queryKey: ['storageMobileContainer', container.id],
+    queryFn: () => storageMobile('container', { container_id: container.id }).then((d) => d.container),
+    staleTime: 30_000, retry: 1,
   });
-  const activeGroups = storedGroups.filter(g => g.status === 'in_storage');
-  const photoCount = activeGroups.reduce((sum, g) => sum + (g.photo_count || 0), 0);
+  const tote = summary || { ...container, location_path: location ? [location.location_area] : null };
+  const { counts: contentCounts } = useToteContents(container.id);
 
   const handleVerify = async () => {
     setVerifying(true);
@@ -97,32 +103,9 @@ export default function ContainerDetailPanel({
             <TypeIcon className="w-6 h-6" style={{ color: displayColor }} />
           </div>
         )}
-        <div className="flex-1 min-w-0">
-          <h3 className="text-lg font-bold text-white break-words pr-7">{container.name}</h3>
-          {container.short_code && <div className="font-mono font-semibold text-xs text-gray-300 mt-1 break-all">{container.short_code}</div>}
-          <div className="flex items-center gap-2 flex-wrap mt-2 text-xs">
-            {propertyLoading ? <span className="text-gray-400">Loading saved contents…</span> :
-              propertyError ? <span className="text-amber-400">Stored property unavailable</span> :
-              <span className="rounded bg-indigo-950/50 border border-indigo-800/50 px-2 py-1 text-indigo-200">{activeGroups.length} stored {activeGroups.length === 1 ? 'group' : 'groups'} · {photoCount} photos</span>}
-            <UnsortedPhotoBadge containerId={container.id} />
-            <span className="rounded bg-gray-800/60 px-2 py-1 text-gray-400">{containedParts.length} stocked {containedParts.length === 1 ? 'part' : 'parts'} · {totalUnits} units</span>
-          </div>
-          {/* Project badge — visible in header */}
-          {project && (
-            <div className="mt-0.5">
-              <span className="inline-flex items-center gap-1 text-xs text-blue-400 bg-blue-950/20 px-1.5 py-0.5 rounded">
-                <Package className="w-3 h-3" />{project.name}
-              </span>
-            </div>
-          )}
-          {/* Location — directly in header, no label */}
-          <div className="mt-0.5">
-            {location ? (
-              <LocationBreadcrumb locationId={location.id} locations={locations} compact />
-            ) : (
-              <span className="text-yellow-400 text-xs">No location</span>
-            )}
-          </div>
+        <div className="flex-1 min-w-0 pr-7">
+          <ToteHeader tote={tote} back={false} />
+          <div className="mt-1 text-[11px] text-gray-500">Parts Tracker stock: {containedParts.length} {containedParts.length === 1 ? 'part' : 'parts'} · {totalUnits} units</div>
         </div>
       </div>
 
@@ -130,7 +113,10 @@ export default function ContainerDetailPanel({
       <div className="flex items-center flex-wrap gap-2 px-3 sm:px-4 py-3 border-b border-red-900/20 bg-gray-900/10 shrink-0">
         <CapturePhotosAction container={container} />
         <Button size="sm" variant="outline" onClick={() => onMove(container)} className="gap-1.5 h-9 text-sm border-gray-700 text-gray-300">
-          <ArrowRightLeft className="w-4 h-4" /> Move Box
+          <ArrowRightLeft className="w-4 h-4" /> Move Tote
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => setEditing(true)} disabled={!summary} className="gap-1.5 h-9 text-sm border-gray-700 text-gray-300">
+          <Pencil className="w-4 h-4" /> Edit Tote
         </Button>
         {onMoveFromContainer && containedParts.length > 0 && (
           <Button size="sm" variant="outline" onClick={() => onMoveFromContainer(container)} className="gap-1.5 h-9 text-sm border-gray-700 text-gray-300">
@@ -144,6 +130,7 @@ export default function ContainerDetailPanel({
         )}
         <ToteLabelPrintButton container={container} locations={locations} className="h-9 w-9 text-gray-400 hover:text-white" />
         <div className="flex-1" />
+        <AddContentsAction container={container} />
         {onAddParts && (
           <Button size="sm" variant="ghost" onClick={() => onAddParts(container)} className="gap-1.5 h-9 text-sm text-gray-400 hover:text-white">
             <Plus className="w-4 h-4" /> Add Parts
@@ -178,12 +165,13 @@ export default function ContainerDetailPanel({
 
       {/* Physical property is independent of inventory, reservations, and stock totals. */}
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-5">
-        <TotePhotoSection key={`photos-${container.id}`} container={container} />
-        <ContainerStoredProperty key={container.id} container={container} parts={parts} wide={workspaceMode} />
+        <div className="mb-5 pb-4 border-b border-gray-800">
+          <ToteContentsSection key={container.id} tote={tote} routing="state" detail={isMobile ? 'screen' : 'drawer'} />
+        </div>
         {containedParts.length === 0 ? (
           <div className="rounded-lg border border-dashed border-gray-800 bg-gray-900/20 p-3 sm:p-4">
-            <p className="text-sm text-gray-400 font-medium">No Parts Tracker stock in this box</p>
-            <p className="text-xs text-gray-500 mt-1">Stored client property shown above is not counted as inventory.</p>
+            <p className="text-sm text-gray-400 font-medium">No Parts Tracker stock in this tote</p>
+            <p className="text-xs text-gray-500 mt-1">Documented contents shown above are not counted as inventory.</p>
           </div>
         ) : (
           <div className="space-y-2">
@@ -217,7 +205,7 @@ export default function ContainerDetailPanel({
                 <Badge variant="outline" className="text-[10px] py-0" style={{ borderColor: displayColor + '60', color: displayColor }}>
                   {tc.label}
                 </Badge>
-                {container.status === 'empty' && containedParts.length === 0 && activeGroups.length === 0 && !propertyLoading && !propertyError && (
+                {container.status === 'empty' && containedParts.length === 0 && contentCounts?.items === 0 && (
                   <Badge variant="outline" className="text-[10px] py-0 border-gray-600 text-gray-400">No contents recorded</Badge>
                 )}
                 {project && (
@@ -294,6 +282,7 @@ export default function ContainerDetailPanel({
           <CapturePhotosAction container={container} label="Capture More Photos" className="w-full h-12 text-base" />
         </div>
       </div>
+      {editing && summary && <EditToteDialog tote={summary} onClose={() => setEditing(false)} />}
     </div>
   );
 }

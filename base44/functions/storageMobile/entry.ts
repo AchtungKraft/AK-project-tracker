@@ -61,6 +61,9 @@ async function summarize(db, containers, withCounts = false) {
       location_path: pathOf(c.location_id), location_name: locById.get(c.location_id)?.location_area || null,
       project_id: c.project_id || null, project_name: pName.get(c.project_id) || null,
       client_account_id: clientId, client_name: cName.get(clientId) || null,
+      // Raw tote ownership (client_account_id above falls back to the project's client for display).
+      owner_client_account_id: c.client_account_id || null, owner_client_name: cName.get(c.client_account_id) || null,
+      description: c.description || '',
     };
     if (withCounts) {
       const photos = await db.entities.StoredPropertyPhoto.filter({ container_id: c.id, archived: false }, '-created_date', 2000);

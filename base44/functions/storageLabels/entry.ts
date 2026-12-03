@@ -302,6 +302,77 @@ Deno.serve(async(req)=>{
       return reply({success:true,saved});
     }
 
+    if(action==='update_tote'){
+      // Routine tote editing, separate from printing. Name/category are the same canonical
+      // StorageContainer fields save_label_settings writes. Location changes stay in Move Tote.
+      // Never touches short_code, QR, location, contents or Parts Tracker stock.
+      const id=input.container_id;
+      if(typeof id!=='string') return reply({error:'container_id required'},400);
+      const [c]=await db.entities.StorageContainer.filter({id});
+      if(!c||c.active===false||c.status==='archived') return reply({error:'Tote unavailable'},404);
+      const patch={};
+      if(input.name!==undefined){
+        const n=typeof input.name==='string'?input.name.trim().slice(0,100):'';
+        if(!n) return reply({error:'Tote name cannot be blank'},400);
+        patch.name=n;
+      }
+      if(input.description!==undefined){
+        patch.description=typeof input.description==='string'?input.description.trim().slice(0,2000):'';
+      }
+      if(input.storage_category_id!==undefined){
+        const want=input.storage_category_id;
+        if(want!==null&&typeof want!=='string') return reply({error:'Invalid sticker category'},400);
+        if(want&&want!==c.storage_category_id){
+          const [cat]=await db.entities.StorageLabelCategory.filter({id:want});
+          if(!cat||cat.active===false) return reply({error:'That sticker category is inactive or no longer exists'},400);
+        }
+        patch.storage_category_id=want||null;
+      }
+      const curProject=c.project_id||null, curClient=c.client_account_id||null;
+      const nextProject=input.project_id!==undefined?(input.project_id||null):curProject;
+      const nextClientIn=input.client_account_id!==undefined?(input.client_account_id||null):curClient;
+      const ownerChanged=nextProject!==curProject||nextClientIn!==curClient;
+      let ownerDetails=null;
+      if(ownerChanged){
+        if(!nextProject&&!nextClientIn) return reply({error:'A tote needs a project or a Client Account'},400);
+        const [project]=nextProject?await db.entities.Project.filter({id:nextProject}):[null];
+        if(nextProject&&!project) return reply({error:'Project not found'},404);
+        if(project&&nextClientIn&&project.client_account_id&&project.client_account_id!==nextClientIn){
+          return reply({error:'Client Account does not match the project owner',code:'OWNER_MISMATCH'},409);
+        }
+        const ownerId=nextClientIn||project?.client_account_id||null;
+        const [client]=ownerId?await db.entities.ClientAccount.filter({id:ownerId}):[null];
+        if(ownerId&&(!client||client.status==='inactive')) return reply({error:'Client Account not active or unavailable'},400);
+        const [loc]=c.location_id?await db.entities.Location.filter({id:c.location_id}):[null];
+        if(loc?.project_id&&loc.project_id!==nextProject){
+          return reply({error:'This tote sits in another project\'s storage. Move the tote first, then change its project.',code:'LOCATION_PROJECT_CONFLICT'},409);
+        }
+        // Documented items keep their own owner records. Block if any of them belongs to someone else.
+        const entries=(await db.entities.StoredProperty.filter({container_id:c.id},'-created_date',2000)).filter(e=>e.status==='in_storage');
+        const conflicts=entries.filter(e=>(e.client_account_id&&ownerId&&e.client_account_id!==ownerId)||(e.project_id&&nextProject&&e.project_id!==nextProject));
+        if(conflicts.length){
+          return reply({error:`${conflicts.length} documented ${conflicts.length===1?'item belongs':'items belong'} to a different client or project (${conflicts.slice(0,3).map(e=>e.name).join(', ')}${conflicts.length>3?', …':''}). Move ${conflicts.length===1?'it':'them'} to another tote first.`,code:'CONTENT_OWNER_CONFLICT',conflicts:conflicts.map(e=>({id:e.id,name:e.name}))},409);
+        }
+        if(input.confirm_owner_change!==true) return reply({error:'Confirm the ownership change',code:'OWNER_CHANGE_CONFIRM_REQUIRED'},409);
+        patch.project_id=nextProject;
+        patch.client_account_id=nextClientIn;
+        ownerDetails={from:{project_id:curProject,client_account_id:curClient},to:{project_id:nextProject,client_account_id:nextClientIn},documented_items:entries.length};
+      }
+      if(!Object.keys(patch).length) return reply({success:true,container:c,changed:false});
+      const updated=await db.entities.StorageContainer.update(c.id,patch);
+      let auditRecorded=true;
+      if(ownerDetails){
+        try{
+          await db.entities.StorageCustodyEvent.create({event_type:'owner_change',container_id:c.id,
+            ...(patch.client_account_id?{client_account_id:patch.client_account_id}:{}),
+            ...(patch.project_id?{project_id:patch.project_id}:{}),
+            performed_by:user.id,performed_at:new Date().toISOString(),
+            action_key:`owner_change_${c.id}_${Date.now()}`,notes:'Tote owner changed from Edit Tote',details:ownerDetails});
+        }catch(_){auditRecorded=false}
+      }
+      return reply({success:true,container:updated,changed:true,audit_recorded:auditRecorded});
+    }
+
     if(action==='list_clients'){
       // Used only by internal AK staff during label activation; do not expose
       // client contacts, emails or client-portal data through this endpoint.

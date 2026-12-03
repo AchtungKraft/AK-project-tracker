@@ -21,6 +21,7 @@ function ContentRow({ item, selecting, selected, onOpen, onToggle, onBroken }) {
         {entry && (() => { const id = itemIdentity(item); return (
           <span className={cn("block text-[11px] truncate", id.identified ? "font-medium text-blue-300" : "text-gray-500")}>{id.identified && !item.inventory_linked ? `Identified: ${id.text}` : id.text}</span>
         ); })()}
+        {entry && (item.notes || item.description) && <span className="block text-[11px] text-gray-500 truncate">{item.notes || item.description}</span>}
       </span>
       {item.identified && !selecting && <BadgeCheck className="w-4 h-4 shrink-0 text-blue-300" aria-label="Identified" />}
       {selecting ? (

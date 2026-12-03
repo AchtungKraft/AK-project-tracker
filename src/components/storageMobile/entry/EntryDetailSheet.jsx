@@ -17,7 +17,7 @@ import EntryPhotoGrid from "./EntryPhotoGrid";
 const SEPARATE = [{ key: 'separate', label: 'Separate Photos', primary: true }];
 
 /** One physical item: its photos, facts and actions. Built from live data, so it is always current. */
-export default function EntryDetailSheet({ tote, itemId, seed, initialAction, onClose }) {
+export default function EntryDetailSheet({ tote, itemId, seed, initialAction, onClose, variant = 'screen' }) {
   const query = useTotePhotos(tote.id, 'entry', itemId);
   const { data: entries } = useQuery({
     queryKey: ['storedPropertyContainer', tote.id], queryFn: () => fetchStoredPropertyForContainer(tote.id),
@@ -55,8 +55,19 @@ export default function EntryDetailSheet({ tote, itemId, seed, initialAction, on
   const organizeTarget = dialog === 'separate' ? query.photos.filter((p) => selected.has(p.id)) : (query.photos.length ? query.photos : [entryAsPhoto(item)]);
   const onAction = (key) => (key === 'separate' ? setSelecting(true) : setDialog(key));
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-gray-950 text-white" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
+  // Mobile: dedicated full-screen item screen. Desktop: side drawer over the tote, which stays mounted
+  // underneath so closing returns to the same mode, filter and scroll position.
+  const frame = (children) => createPortal(variant === 'drawer' ? (
+    <div className="fixed inset-0 z-50 pointer-events-auto" role="dialog" aria-modal="true" aria-label={item.name}>
+      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
+      <div className="absolute inset-y-0 right-0 w-full max-w-xl overflow-y-auto border-l border-gray-800 bg-gray-950 text-white shadow-2xl">{children}</div>
+    </div>
+  ) : (
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-gray-950 text-white pointer-events-auto" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>{children}</div>
+  ), document.body);
+
+  return frame(
+    <>
       <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-gray-800 bg-gray-950/95 px-2 py-2 backdrop-blur" style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}>
         <button type="button" onClick={onClose} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg active:bg-gray-800" aria-label="Back to tote"><ArrowLeft className="w-5 h-5" /></button>
         <div className="flex-1 min-w-0">
@@ -83,7 +94,6 @@ export default function EntryDetailSheet({ tote, itemId, seed, initialAction, on
         <SelectionDialogs tote={tote} dialog={dialog} photos={organizeTarget} moveEntries={[item]} movePhotos={[]}
           onClose={() => setDialog(null)} onDone={dialog === 'move' ? onClose : endSelect} />
       )}
-    </div>,
-    document.body,
+    </>,
   );
 }
