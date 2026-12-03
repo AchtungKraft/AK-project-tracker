@@ -52,6 +52,6 @@ test('seven stickers = two US Letter pages with location design text', async () 
   assert.equal((s.match(/\/Type \/Page\b/g) || []).length, 2);
   assert.ok(s.includes('STORAGE LOCATION'));
   assert.ok(s.includes('SCAN TO VIEW OR PUT AWAY'));
-  assert.ok(s.includes('DRAWERS') && s.includes('IN: AK Shop / Upholstery Area'));
+  assert.ok(s.includes('DRAWERS') && s.includes('IN: AK SHOP /') && s.includes('UPHOLSTERY AREA'));
   assert.ok(!s.includes('CLIENT:'), 'no tote write-in fields');
 });

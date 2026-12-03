@@ -75,6 +75,9 @@ function formatPhoto(p, t, partName, thumb) {
     ocr_status: p.ocr_status || 'not_requested', ocr_text: p.ocr_text || null, ocr_corrected_text: p.ocr_corrected_text || null,
     ocr_identifiers: Array.isArray(p.ocr_identifiers) ? p.ocr_identifiers : [], ocr_error: p.ocr_error || null,
     ocr_processed_at: p.ocr_processed_at || null,
+    // Waiting or reading for over 10 minutes: the run was interrupted; staff may retry by hand.
+    ocr_stuck: (p.ocr_status === 'pending' && Date.now() - Date.parse(p.ocr_requested_at || 0) > 600000)
+      || (p.ocr_status === 'processing' && Date.now() - Date.parse(p.ocr_started_at || 0) > 600000),
   };
 }
 

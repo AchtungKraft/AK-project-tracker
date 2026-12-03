@@ -34,7 +34,7 @@
     "is_achtung_kraft_member": {
       "type": "boolean",
       "default": false,
-      "description": "If true, can see all projects regardless of company"
+      "description": "If true, can see all projects regardless of company. Backend services trust this flag for AK staff access, so only admins may change team member records."
     },
     "sort_order": {
       "type": "number",
@@ -44,5 +44,22 @@
   },
   "required": [
     "full_name"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
 }

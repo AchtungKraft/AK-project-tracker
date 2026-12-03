@@ -32,11 +32,13 @@ export function useQuickCapture(containerId) {
   const patch = (key, p) => setItems(list => list.map(i => i.key === key ? { ...i, ...p } : i));
   const cacheFor = (key) => { if (!caches.current.has(key)) caches.current.set(key, {}); return caches.current.get(key); };
 
-  const addFiles = useCallback((fileList) => {
+  /** `opts.ocr` flags only these new photos for text recognition (Capture Part Number / Text). */
+  const addFiles = useCallback((fileList, opts) => {
     const files = Array.from(fileList || []).filter(f => f.type?.startsWith('image/') || /\.(heic|heif)$/i.test(f.name || ''));
     if (!files.length) return;
     setItems(list => [...list, ...files.map(file => ({
       key: newKey(), batchId: batchId.current, file, preview: URL.createObjectURL(file), status: 'pending', error: null,
+      ocr: opts?.ocr === true,
     }))]);
   }, []);
 

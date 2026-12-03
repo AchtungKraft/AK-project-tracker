@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { Image } from 'npm:imagescript@1.3.0';
 
 /* Selective text recognition for tote photos.
    Only photos staff explicitly flag become 'pending'. The OCR workflow calls `process` once per
@@ -53,11 +54,49 @@ async function isStaff(db, user) {
 const requestable = (p) => {
   if (!p || p.archived) return false;
   if (!p.ocr_status || p.ocr_status === 'not_requested' || p.ocr_status === 'failed') return true;
-  // A run that crashed mid-way can be retried by hand after a while.
-  return p.ocr_status === 'processing' && Date.now() - Date.parse(p.ocr_started_at || 0) > STALE_MS;
+  // A run that crashed mid-way, or a request whose run never started (e.g. during a redeploy),
+  // can be retried by hand after a while. Never retried automatically.
+  if (p.ocr_status === 'processing') return Date.now() - Date.parse(p.ocr_started_at || 0) > STALE_MS;
+  return p.ocr_status === 'pending' && Date.now() - Date.parse(p.ocr_requested_at || 0) > STALE_MS;
 };
 
-async function process(db, photoId) {
+const OCR_EDGE = 3000;
+
+/** Uploads to private storage with fetch (the SDK upload stalls later calls in the same request). */
+async function uploadPrivateDirect(req, file) {
+  const h = (n) => req.headers.get(n);
+  const api = h('Base44-Api-Url') || 'https://base44.app', appId = h('Base44-App-Id');
+  const headers = { 'X-App-Id': appId, Authorization: h('Base44-Service-Authorization') };
+  if (h('Authorization')) headers['on-behalf-of'] = h('Authorization');
+  if (h('Base44-State')) headers['Base44-State'] = h('Base44-State');
+  if (['dev', 'prod'].includes(h('X-Data-Env'))) headers['X-Data-Env'] = h('X-Data-Env');
+  const form = new FormData();
+  form.append('file', file, file.name);
+  const res = await fetch(`${api}/api/apps/${appId}/integration-endpoints/Core/UploadPrivateFile`, { method: 'POST', headers, body: form, signal: AbortSignal.timeout(60000) });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data?.file_uri) throw new Error('Could not store the converted image');
+  return data.file_uri;
+}
+
+/** HEIC original -> private JPEG up to 3000px on the long edge, made only for a requested photo. */
+async function convertHeic(db, req, photo) {
+  const { signed_url } = await db.integrations.Core.CreateFileSignedUrl({ file_uri: photo.file_uri, expires_in: 120 });
+  const res = await fetch(signed_url, { signal: AbortSignal.timeout(60000) });
+  if (!res.ok) throw new Error('Original photo unavailable');
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (bytes.length > 40 * 1024 * 1024) throw new Error('Photo too large to convert');
+  const { default: decode } = await import('npm:heic-decode@2.0.0');
+  const { width, height, data } = await decode({ buffer: bytes }); // libheif applies stored rotation
+  let img = new Image(width, height);
+  img.bitmap.set(data);
+  const scale = Math.min(1, OCR_EDGE / Math.max(width, height));
+  if (scale < 1) img = img.resize(Math.round(width * scale), Math.round(height * scale));
+  const jpg = await img.encodeJPEG(90);
+  const base = (photo.original_file_name || 'photo').replace(/\.[^.]+$/, '').slice(0, 80);
+  return await uploadPrivateDirect(req, new File([jpg], `${base}-ocr.jpg`, { type: 'image/jpeg' }));
+}
+
+async function process(db, req, photoId) {
   const [photo] = await db.entities.StoredPropertyPhoto.filter({ id: photoId });
   if (!photo || photo.archived || photo.ocr_status !== 'pending') return { skipped: true };
   // Claim once: only one run moves pending -> processing, so duplicate triggers never pay twice.
@@ -68,19 +107,20 @@ async function process(db, photoId) {
   if (!claim?.updated) return { skipped: true };
 
   const heic = /hei[cf]/i.test(photo.original_mime_type || '') || /\.(heic|heif)$/i.test(photo.original_file_name || '');
-  const source = heic ? photo.thumbnail_uri : photo.file_uri;
-  if (!source) {
-    await db.entities.StoredPropertyPhoto.update(photo.id, { ocr_status: 'failed', ocr_error: 'HEIC photo has no readable preview yet. Retry after the preview appears.', ocr_processed_at: new Date().toISOString(), ocr_version: VERSION });
-    return { failed: true };
-  }
   try {
+    // HEIC: read a high-resolution JPEG converted for this request only, never the 480px preview.
+    let source = photo.file_uri;
+    if (heic) {
+      source = photo.ocr_image_uri || await convertHeic(db, req, photo);
+      if (!photo.ocr_image_uri) await db.entities.StoredPropertyPhoto.update(photo.id, { ocr_image_uri: source });
+    }
     const out = await db.integrations.Core.InvokeLLM({ prompt: PROMPT, file_urls: [source], response_json_schema: SCHEMA });
     const text = String(out?.text || '').trim().slice(0, 8000);
     const identifiers = cleanIdentifiers(out?.identifiers);
     const next = {
       ocr_status: text || identifiers.length ? 'complete' : 'no_text',
       ocr_text: text || null, ocr_identifiers: identifiers, ocr_error: null,
-      ocr_processed_at: new Date().toISOString(), ocr_version: VERSION, ocr_source: heic ? 'preview' : 'original',
+      ocr_processed_at: new Date().toISOString(), ocr_version: VERSION, ocr_source: heic ? 'converted' : 'original',
     };
     next.ocr_search = searchIndex({ ...photo, ...next });
     await db.entities.StoredPropertyPhoto.update(photo.id, next);
@@ -107,7 +147,7 @@ Deno.serve(async (req) => {
       // Called by the OCR workflow (runs as an app admin).
       if (user.role !== 'admin') return reply({ error: 'Forbidden' }, 403);
       if (!HEX.test(String(body.photo_id || ''))) return reply({ error: 'photo_id required' }, 400);
-      return reply({ success: true, ...(await process(db, body.photo_id)) });
+      return reply({ success: true, ...(await process(db, req, body.photo_id)) });
     }
 
     if (!(await isStaff(db, user))) return reply({ error: 'AK staff only' }, 403);
@@ -120,8 +160,11 @@ Deno.serve(async (req) => {
       const todo = photos.filter(requestable);
       const now = new Date().toISOString();
       for (let i = 0; i < todo.length; i += 6) {
-        await Promise.all(todo.slice(i, i + 6).map((p) => db.entities.StoredPropertyPhoto.update(p.id,
-          { ocr_status: 'pending', ocr_requested_at: now, ocr_requested_by: user.id, ocr_error: null })));
+        await Promise.all(todo.slice(i, i + 6).map(async (p) => {
+          // The workflow starts only on a change INTO pending, so a stuck pending is reset first.
+          if (p.ocr_status === 'pending') await db.entities.StoredPropertyPhoto.update(p.id, { ocr_status: 'not_requested' });
+          await db.entities.StoredPropertyPhoto.update(p.id, { ocr_status: 'pending', ocr_requested_at: now, ocr_requested_by: user.id, ocr_error: null });
+        }));
       }
       return reply({ success: true, requested: todo.length, skipped: ids.length - todo.length });
     }

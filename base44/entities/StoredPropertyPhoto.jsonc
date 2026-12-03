@@ -216,7 +216,14 @@
         "string",
         "null"
       ],
-      "description": "original | preview (HEIC originals are read from the JPEG preview)"
+      "description": "original | converted (HEIC originals are converted to a high-resolution private JPEG for reading only)"
+    },
+    "ocr_image_uri": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Private high-resolution JPEG made from a HEIC original only when text recognition was requested. Reused on retry. The original is never changed."
     },
     "ocr_error": {
       "type": [

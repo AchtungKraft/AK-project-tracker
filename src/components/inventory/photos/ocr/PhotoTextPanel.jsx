@@ -27,7 +27,8 @@ export default function PhotoTextPanel({ photo }) {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['storedPropertyContainer'] }); refresh(); toast.success('Added to item notes'); },
     onError: (e) => toast.error(e.message),
   });
-  const canRequest = status === 'not_requested' || status === 'failed';
+  const retry = status === 'failed' || photo.ocr_stuck === true;
+  const canRequest = status === 'not_requested' || retry;
 
   return (
     <div className="space-y-2 border-t border-white/10 pt-2">
@@ -39,6 +40,7 @@ export default function PhotoTextPanel({ photo }) {
         {photo.ocr_corrected_text && <span className="text-[10px] text-emerald-300">Edited</span>}
       </div>
       {status === 'failed' && photo.ocr_error && <p className="text-[11px] text-red-300">{photo.ocr_error}</p>}
+      {photo.ocr_stuck && <p className="text-[11px] text-amber-300">This request was interrupted. Tap Retry to read it again.</p>}
       {editing ? <PhotoTextEditor photo={photo} onDone={() => setEditing(false)} /> : text && (
         <pre className="whitespace-pre-wrap break-words rounded bg-gray-900/80 p-2 font-mono text-xs text-gray-100">{text}</pre>
       )}
@@ -47,7 +49,7 @@ export default function PhotoTextPanel({ photo }) {
         <div className="flex flex-wrap gap-1.5">
           {canRequest && (
             <Button size="sm" variant="outline" disabled={request.isPending} onClick={() => request.mutate()} className="gap-1.5 border-gray-700">
-              {status === 'failed' ? <RotateCcw className="w-4 h-4" /> : <ScanText className="w-4 h-4" />}{status === 'failed' ? 'Retry' : 'Extract Text'}
+              {retry ? <RotateCcw className="w-4 h-4" /> : <ScanText className="w-4 h-4" />}{retry ? 'Retry' : 'Extract Text'}
             </Button>
           )}
           {text && <Button size="sm" variant="outline" className="gap-1.5 border-gray-700"
