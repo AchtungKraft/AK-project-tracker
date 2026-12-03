@@ -5,7 +5,10 @@ import { queryClientInstance } from '@/lib/query-client'
 import VisualEditAgent from '@/lib/VisualEditAgent'
 import NavigationTracker from '@/lib/NavigationTracker'
 import { pagesConfig } from './pages.config'
-import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
+import { BrowserRouter as Router, Route, Routes, useLocation } from 'react-router-dom';
+
+const PUBLIC_CLIENT_PATHS = ['/clientpage', '/clientscopereport', '/clientprojects', '/clientprojectportal', '/clientfeedbackrequestdetail'];
+const isPublicClientPath = (path) => PUBLIC_CLIENT_PATHS.includes(path.toLowerCase().replace(/\/+$/, ''));
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
@@ -44,7 +47,8 @@ const LayoutWrapper = ({ children, currentPageName }) => Layout ?
   : <>{children}</>;
 
 const AuthenticatedApp = () => {
-  const { isLoadingAuth, isLoadingPublicSettings, authError, isAuthenticated, navigateToLogin } = useAuth();
+  const { isLoadingAuth, isLoadingPublicSettings, authError, isAuthenticated } = useAuth();
+  const location = useLocation();
 
   // Show loading spinner while checking app public settings or auth
   if (isLoadingPublicSettings || isLoadingAuth) {
@@ -63,6 +67,11 @@ const AuthenticatedApp = () => {
       // Redirect to login, but stop after repeated bounces and offer a clean sign-in instead
       return <LoginRedirect />;
     }
+  }
+
+  // Internal pages require sign-in; client portal pages stay open (they use share links).
+  if (!isAuthenticated && !isPublicClientPath(location.pathname)) {
+    return <LoginRedirect />;
   }
 
   // Render the main app
