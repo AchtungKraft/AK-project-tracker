@@ -1,7 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { appParams } from '@/lib/app-params';
-import { clearLoginRedirects } from '@/lib/loginRedirect';
+import { appParams, callbackHadToken } from '@/lib/app-params';
 
 const AuthContext = createContext();
 
@@ -12,6 +11,8 @@ export const AuthProvider = ({ children }) => {
   const [isLoadingPublicSettings, setIsLoadingPublicSettings] = useState(true);
   const [authError, setAuthError] = useState(null);
   const [appPublicSettings, setAppPublicSettings] = useState(null); // Contains only { id, public_settings }
+  // Sanitized outcome of the sign-in check (no tokens): shown if login fails, so the failure is explained.
+  const [authDiagnostic, setAuthDiagnostic] = useState(null);
 
   useEffect(() => {
     checkAppState();
@@ -45,6 +46,7 @@ export const AuthProvider = ({ children }) => {
         if (appParams.token) {
           await checkUserAuth();
         } else {
+          setAuthDiagnostic({ tokenPresent: false, callbackToken: callbackHadToken, status: null });
           setIsLoadingAuth(false);
           setIsAuthenticated(false);
         }
@@ -98,10 +100,11 @@ export const AuthProvider = ({ children }) => {
       const currentUser = await base44.auth.me();
       setUser(currentUser);
       setIsAuthenticated(true);
-      clearLoginRedirects();
+      setAuthDiagnostic({ tokenPresent: true, callbackToken: callbackHadToken, status: 200 });
       setIsLoadingAuth(false);
     } catch (error) {
-      console.error('User auth check failed:', error);
+      console.error('User auth check failed:', error.status, error.message);
+      setAuthDiagnostic({ tokenPresent: true, callbackToken: callbackHadToken, status: error.status ?? null, message: error.message });
       setIsLoadingAuth(false);
       setIsAuthenticated(false);
       
@@ -147,6 +150,7 @@ export const AuthProvider = ({ children }) => {
       isLoadingPublicSettings,
       authError,
       appPublicSettings,
+      authDiagnostic,
       logout,
       navigateToLogin,
       checkAppState

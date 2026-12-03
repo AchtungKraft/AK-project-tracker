@@ -10,7 +10,7 @@ export default function AuthCheckFailed() {
         <p className="text-sm text-gray-400">
           The connection dropped while checking your account. You're still signed in. Try again.
         </p>
-        <Button className="w-full gap-2" onClick={() => window.location.reload()}>
+        <Button className="w-full gap-2 bg-red-600 hover:bg-red-700 text-white font-semibold" onClick={() => window.location.reload()}>
           <RefreshCw className="w-4 h-4" /> Try again
         </Button>
       </div>

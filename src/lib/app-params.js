@@ -34,6 +34,9 @@ const getAppParamValue = (paramName, { defaultValue = undefined, removeFromUrl =
 	return null;
 }
 
+// Captured before access_token is stripped from the URL: did the login page hand back a sign-in?
+export const callbackHadToken = !isNode && new URLSearchParams(window.location.search).has("access_token");
+
 const getAppParams = () => {
 	return {
 		appId: getAppParamValue("app_id", { defaultValue: import.meta.env.VITE_BASE44_APP_ID }),

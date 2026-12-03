@@ -12,7 +12,7 @@ const isPublicClientPath = (path) => PUBLIC_CLIENT_PATHS.includes(path.toLowerCa
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
-import LoginRedirect from '@/components/auth/LoginRedirect';
+import SignInRequired from '@/components/auth/SignInRequired';
 import AuthCheckFailed from '@/components/auth/AuthCheckFailed';
 import PurchaseOrders from './pages/PurchaseOrders';
 import ProjectPrintView from './pages/ProjectPrintView';
@@ -65,8 +65,7 @@ const AuthenticatedApp = () => {
     if (authError.type === 'user_not_registered') {
       return <UserNotRegisteredError />;
     } else if (authError.type === 'auth_required') {
-      // Redirect to login, but stop after repeated bounces and offer a clean sign-in instead
-      return <LoginRedirect />;
+      return isPublicClientPath(location.pathname) ? null : <SignInRequired />;
     } else if (authError.type === 'auth_check_failed' && !isPublicClientPath(location.pathname)) {
       return <AuthCheckFailed />;
     }
@@ -74,7 +73,7 @@ const AuthenticatedApp = () => {
 
   // Internal pages require sign-in; client portal pages stay open (they use share links).
   if (!isAuthenticated && !isPublicClientPath(location.pathname)) {
-    return <LoginRedirect />;
+    return <SignInRequired />;
   }
 
   // Render the main app
