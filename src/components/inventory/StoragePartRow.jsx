@@ -75,7 +75,8 @@ export default function StoragePartRow({
       {onAssignLocation ? (stats.available>0 ? <button type="button" onClick={e=>{e.stopPropagation();onAssignLocation(part);}}
         className="shrink-0 h-9 px-3 inline-flex items-center gap-1.5 rounded-md bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700">
         <MapPin className="w-3.5 h-3.5"/> Assign Shelf
-      </button> : <span className="text-xs text-amber-400">Fully reserved</span>) : inventoryItemId && (
+      </button> : inventoryItemId ? <div><InventoryLocationEditor inventoryItemId={inventoryItemId} currentLocationId={locationId === 'unassigned' ? null : locationId} compact /></div>
+        : <span className="text-xs text-amber-400">Fully reserved</span>) : inventoryItemId && (
         <div><InventoryLocationEditor inventoryItemId={inventoryItemId} currentLocationId={locationId === 'unassigned' ? null : locationId} compact /></div>
       )}
       <div className="ml-2">

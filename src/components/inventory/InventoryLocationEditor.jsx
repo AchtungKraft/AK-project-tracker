@@ -1,11 +1,10 @@
 import React, { useState, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { MapPin, Check, X, Loader2, Edit2, AlertTriangle } from "lucide-react";
-import { toast } from "sonner";
+import { MapPin, Loader2, Edit2, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import LocationSelect from "@/components/common/LocationSelect";
+import RelocateRecordDialog from "./relocate/RelocateRecordDialog";
 
 /**
  * InventoryLocationEditor - Shared component for viewing and editing inventory locations
@@ -24,38 +23,11 @@ export default function InventoryLocationEditor({
   readOnly = false,
   compact = false 
 }) {
-  const queryClient = useQueryClient();
   const [isEditing, setIsEditing] = useState(false);
-  const [selectedLocationId, setSelectedLocationId] = useState(currentLocationId || '');
 
   const { data: locations = [] } = useQuery({
     queryKey: ['locations'],
     queryFn: () => base44.entities.Location.list(),
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: async (newLocationId) => {
-      await base44.entities.InventoryItem.update(inventoryItemId, {
-        location_id: newLocationId || null
-      });
-    },
-    onSuccess: () => {
-      // PHASE 14E-VERIFY: Use predicate to invalidate ALL inventoryItems patterns
-      queryClient.invalidateQueries({ 
-        predicate: (query) => {
-          const key = query.queryKey;
-          return Array.isArray(key) && key[0] === 'inventoryItems';
-        }
-      });
-      queryClient.invalidateQueries({ queryKey: ['parts'] });
-      queryClient.invalidateQueries({ queryKey: ['locations'] });
-      toast.success('Location updated');
-      setIsEditing(false);
-      onLocationChange?.(selectedLocationId);
-    },
-    onError: (error) => {
-      toast.error('Failed to update location: ' + error.message);
-    }
   });
 
   // Get location display info
@@ -82,15 +54,6 @@ export default function InventoryLocationEditor({
 
   const currentLocation = getLocationDisplay(currentLocationId);
 
-  const handleSave = () => {
-    updateMutation.mutate(selectedLocationId);
-  };
-
-  const handleCancel = () => {
-    setSelectedLocationId(currentLocationId || '');
-    setIsEditing(false);
-  };
-
   // Read-only display
   if (readOnly) {
     return (
@@ -113,49 +76,12 @@ export default function InventoryLocationEditor({
     );
   }
 
-  // Editing mode
-  if (isEditing) {
-    return (
-      <div className="space-y-2">
-        <div className="flex items-center gap-2">
-          <div className="flex-1">
-            <LocationSelect
-              value={selectedLocationId}
-              onValueChange={setSelectedLocationId}
-              className="bg-gray-800 border-gray-700 text-white"
-            />
-          </div>
-          
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={handleSave}
-            disabled={updateMutation.isPending}
-            className="h-9 w-9 text-green-400 hover:text-green-300 hover:bg-green-900/30"
-          >
-            {updateMutation.isPending ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Check className="w-4 h-4" />
-            )}
-          </Button>
-          
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={handleCancel}
-            disabled={updateMutation.isPending}
-            className="h-9 w-9 text-gray-400 hover:text-white"
-          >
-            <X className="w-4 h-4" />
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-  // Display mode with edit button
+  // Display mode with move button. Moving relocates the whole record through the canonical
+  // service (history kept, reservations unchanged); no direct browser write.
   return (
+    <>
+    {isEditing && <RelocateRecordDialog inventoryItemId={inventoryItemId} onClose={() => setIsEditing(false)}
+      onDone={(loc) => onLocationChange?.(loc.id)} />}
     <div className={cn(
       "flex items-center justify-between p-2 bg-gray-800/30 rounded border border-gray-700 group hover:border-gray-600 transition-colors",
       compact && "p-1.5"
@@ -180,10 +106,7 @@ export default function InventoryLocationEditor({
       <Button
         size="sm"
         variant="ghost"
-        onClick={() => {
-          setSelectedLocationId(currentLocationId || '');
-          setIsEditing(true);
-        }}
+        onClick={(e) => { e.stopPropagation(); setIsEditing(true); }}
         className={cn(
           "transition-opacity text-gray-400 hover:text-white",
           "md:opacity-0 md:group-hover:opacity-100",
@@ -191,9 +114,10 @@ export default function InventoryLocationEditor({
         )}
       >
         <Edit2 className={cn(compact ? "w-3 h-3" : "w-3.5 h-3.5")} />
-        <span className="ml-1 text-xs">Move</span>
+        <span className="ml-1 text-xs">Move all</span>
       </Button>
     </div>
+    </>
   );
 }
 

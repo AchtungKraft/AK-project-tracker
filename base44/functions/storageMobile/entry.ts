@@ -257,6 +257,7 @@ Deno.serve(async (req) => {
       return reply({ success: true, locations: rows.filter((l) => l.active !== false).map((l) => ({
         id: l.id, location_area: l.system_key === 'unassigned' || l.location_area === 'UNASSIGNED_SYSTEM' ? 'Unassigned' : l.location_area, short_code: l.short_code, parent_id: l.parent_id, location_type: l.location_type,
         color: l.color, project_id: l.project_id, template_key: l.template_key, qr_code_value: l.qr_code_value, active: l.active,
+        system_key: l.system_key || (l.location_area === 'UNASSIGNED_SYSTEM' ? 'unassigned' : null), removal_state: l.removal_state || null,
       })) });
     }
     return reply({ error: 'Unknown action' }, 400);

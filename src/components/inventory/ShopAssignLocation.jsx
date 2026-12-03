@@ -9,6 +9,7 @@ import QRScanner from "./QRScanner";
 import { resolveStorageScan } from "@/lib/resolveStorageScan";
 import { buildLocationPath, buildLocationPathString } from "./locationTypeConfig";
 import useLocationFavorites from "./useLocationFavorites";
+import RelocateRecordDialog from "./relocate/RelocateRecordDialog";
 
 /**
  * Shop shortcut for loose inventory that has no real physical shelf.
@@ -30,6 +31,7 @@ export default function ShopAssignLocation({ locations=[], inventoryItems=[], pa
   const [destination,setDestination]=useState(null);
   const [selected,setSelected]=useState(new Map());
   const [scanOpen,setScanOpen]=useState(false);
+  const [relocateId,setRelocateId]=useState(null);
   const [scanError,setScanError]=useState('');
   const [busy,setBusy]=useState(false);
   const [result,setResult]=useState(null);
@@ -52,8 +54,9 @@ export default function ShopAssignLocation({ locations=[], inventoryItems=[], pa
     }
     return tally;
   },[inventoryItems,legacy]);
+  // Fully reserved records are listed too: they can't be part of a quantity transfer, but can be relocated whole.
   const itemRows=useMemo(()=>inventoryItems
-    .filter(i=>!i.container_id && (i.quantity_on_hand||0)>(i.quantity_reserved||0) &&
+    .filter(i=>!i.container_id && (i.quantity_on_hand||0)>0 &&
       (source==='none'?!i.location_id:i.location_id===legacy?.id))
     .map(i=>({i,part:partsById.get(i.part_id)}))
     .sort((a,b)=>(a.part?.part_name||'').localeCompare(b.part?.part_name||'')),[inventoryItems,source,legacy,partsById]);
@@ -212,7 +215,7 @@ export default function ShopAssignLocation({ locations=[], inventoryItems=[], pa
               <span className="text-xs text-gray-400">{countBySource.none} movable lines</span>
             </button>
           </div>
-          <p className="text-xs text-gray-400">Only unreserved, loose stock can move here. For client parts or take-offs that are not inventory, scan a labeled box and use Document Contents.</p>
+          <p className="text-xs text-gray-400">Tick a line to transfer its available quantity. Use <strong className="text-gray-200">Move all</strong> to relocate the whole record, reserved units included. For client parts or take-offs that are not inventory, scan a labeled box and use Document Contents.</p>
           <div className="flex gap-2 items-center">
             <div className="relative flex-1">
               <Search className="absolute top-1/2 left-3 -translate-y-1/2 w-4 h-4 text-gray-500"/>
@@ -221,7 +224,7 @@ export default function ShopAssignLocation({ locations=[], inventoryItems=[], pa
             {selected.size>0&&<Button size="sm" variant="ghost" className="h-11 shrink-0 text-gray-400" onClick={()=>setSelected(new Map())}>Clear</Button>}
             <Button size="sm" variant="outline" className="h-11 shrink-0" onClick={()=>{
               const next=new Map(selected);
-              for(const {i} of filteredItems){next.set(i.id,(i.quantity_on_hand||0)-(i.quantity_reserved||0));}
+              for(const {i} of filteredItems){const a=(i.quantity_on_hand||0)-(i.quantity_reserved||0);if(a>0)next.set(i.id,a);}
               setSelected(next);
             }}>Select shown</Button>
           </div>
@@ -234,14 +237,15 @@ export default function ShopAssignLocation({ locations=[], inventoryItems=[], pa
               const picked=selected.has(i.id);
               return <div key={i.id} className={`rounded-lg border p-3 ${picked?'border-amber-600 bg-amber-950/10':'border-gray-800 bg-gray-900/40'}`}>
                 <div className="flex gap-3 items-center">
-                  <input type="checkbox" checked={picked} onChange={()=>toggle(i)} className="w-5 h-5 accent-amber-500 shrink-0" aria-label={`Select ${part?.part_name||'part'}`}/>
+                  <input type="checkbox" checked={picked} disabled={avail<=0} onChange={()=>toggle(i)} className="w-5 h-5 accent-amber-500 shrink-0 disabled:opacity-30" aria-label={`Select ${part?.part_name||'part'}`}/>
                   {(part?.featured_photo||part?.photos?.[0])?
                     <img src={part.featured_photo||part.photos[0]} alt="" className="w-11 h-11 rounded object-cover shrink-0"/>:
                     <div className="w-11 h-11 rounded bg-gray-800 flex items-center justify-center shrink-0"><Package className="w-5 h-5 text-gray-600"/></div>}
                   <button className="flex-1 min-w-0 text-left" onClick={()=>toggle(i)}>
                     <span className="text-sm font-semibold block break-words">{part?.part_name||'Unknown catalog part'}</span>
-                    <span className="text-xs text-gray-400 block">{part?.vendor_part_number||i.part_id} · {avail} movable / {i.quantity_on_hand||0} in stock</span>
+                    <span className="text-xs text-gray-400 block">{part?.vendor_part_number||i.part_id} · {i.quantity_on_hand||0} on hand · {i.quantity_reserved||0} reserved · {avail} available</span>
                   </button>
+                  {!picked&&<Button type="button" size="sm" variant="outline" className="h-10 shrink-0 text-xs" disabled={busy} onClick={()=>setRelocateId(i.id)}>Move all</Button>}
                   {picked&&<div className="shrink-0">
                     <label className="text-[10px] text-gray-400 block text-right" htmlFor={`qty-${i.id}`}>Move qty</label>
                     <input id={`qty-${i.id}`} type="number" inputMode="numeric" min="1" max={avail}
@@ -409,5 +413,7 @@ export default function ShopAssignLocation({ locations=[], inventoryItems=[], pa
       </div>
     </div>}
     {scanOpen&&<div className="fixed inset-0 z-[90] bg-black"><QRScanner onScan={handleScan} onClose={()=>setScanOpen(false)}/></div>}
+    {relocateId&&<RelocateRecordDialog inventoryItemId={relocateId} onClose={()=>setRelocateId(null)}
+      onDone={(loc)=>{addRecent(loc.id);setSelected(old=>{const n=new Map(old);n.delete(relocateId);return n;});}}/>}
   </div>;
 }

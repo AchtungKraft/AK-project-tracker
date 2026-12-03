@@ -205,10 +205,8 @@ Deno.serve(async (req) => {
     if (interruptAfter === 'containers') return stop();
 
     // 4. Loose stock records: whole-record reassignment (no split, no quantity/cost/reservation change).
-    // The canonical line move (transferInventoryBatch) only moves unreserved quantity into a new record,
-    // which would strand reservations and restricted/PO links, so the record itself is reassigned here.
-    // History is written BEFORE the record moves and every step is idempotent, so an interruption can
-    // never leave a moved record without its history.
+    // The quantity transfer only moves unreserved units, which would strand reservations and links,
+    // so each record is relocated whole via the canonical record_relocate (history before move, idempotent).
     const after = await impact(db, removedIds);
     const snap = (i) => ({ id: i.id, part_id: i.part_id, from_location_id: i.location_id, container_id: i.container_id || null,
       quantity_on_hand: Number(i.quantity_on_hand) || 0, quantity_reserved: Number(i.quantity_reserved) || 0,
@@ -217,37 +215,21 @@ Deno.serve(async (req) => {
     const known = new Set((log.moved_inventory_items || []).map((m) => m.id));
     const ahead = after.loose.filter((i) => !known.has(i.id)).map(snap);
     if (ahead.length) { log.moved_inventory_items = [...(log.moved_inventory_items || []), ...ahead]; await save({ moved_inventory_items: log.moved_inventory_items }); }
+    // Each record moves through the canonical whole-record relocation (transferInventoryBatch record_relocate),
+    // which writes history before moving and is idempotent per request_key (same keys as earlier versions).
     const movedItems = [];
     await batches(after.loose, async (i) => {
-      const key = `locrm_${rid}_item_${i.id}`;
-      const qty = Number(i.quantity_on_hand) || 0;
-      const reserved = Number(i.quantity_reserved) || 0;
-      const [doneLog] = await db.entities.InventoryMutationLog.filter({ idempotency_key: key });
-      let [tf] = await db.entities.InventoryTransfer.filter({ batch_id: `locrm_${rid}`, inventory_item_id: i.id });
-      if (!tf) tf = await db.entities.InventoryTransfer.create({
-        part_id: i.part_id, inventory_item_id: i.id, from_location_id: i.location_id, to_location_id: dest, qty_moved: qty,
-        transfer_type: 'admin_correction', transfer_reason: 'correction', transfer_status: 'completed',
-        from_container_id: i.container_id || null, to_container_id: i.container_id || null,
-        performed_by: user.id, performed_at: now, batch_id: `locrm_${rid}`,
-        notes: `Location removed (${preview.location.path}, removal ${rid}): whole stock record reassigned to Unassigned. Quantity ${qty}, reserved ${reserved}, cost and links unchanged.`,
-      });
-      const [audit] = await db.entities.InventoryAuditLog.filter({ related_entity_type: 'InventoryTransfer', related_entity_id: tf.id });
-      if (!audit) await db.entities.InventoryAuditLog.create({
-        part_id: i.part_id, inventory_item_id: i.id, action_type: 'move', qty_before: qty, qty_after: qty, qty_changed: 0,
-        from_location_id: i.location_id, to_location_id: dest, performed_by: user.id, performed_at: now,
-        notes: `Location removal ${rid}: physical reassignment only (no stock change, reserved ${reserved} kept)`, related_entity_type: 'InventoryTransfer', related_entity_id: tf.id,
-      });
-      if (!doneLog) await db.entities.InventoryMutationLog.create({
-        idempotency_key: key, mutation_type: 'move', part_id: i.part_id, inventory_item_id: i.id,
-        from_location_id: i.location_id, to_location_id: dest, qty, qty_before: qty, qty_after: qty,
-        user_id: user.id, result_status: 'success', mutation_record_id: tf.id,
-        payload_snapshot: JSON.stringify({ location_removal_id: rid, whole_record_reassignment: true, quantity_reserved: reserved }),
-      });
-      if (interruptAfter === 'item_history') return; // test: history written, record not yet moved
-      // Move last: the record only leaves the removed location once its history exists.
-      await db.entities.InventoryItem.update(i.id, { location_id: dest });
-      movedItems.push({ id: i.id, transfer_id: tf.id });
-    });
+      const res = await base44.functions.invoke('transferInventoryBatch', {
+        transfer_type: 'record_relocate', origin: 'location_removal', removal_id: rid,
+        inventory_item_id: i.id, destination_location_id: dest, expected_location_id: i.location_id,
+        request_key: `locrm_${rid}_item_${i.id}`, batch_id: `locrm_${rid}`,
+        notes: `Location removed (${preview.location.path}, removal ${rid}): stock record reassigned to Unassigned`,
+        ...(interruptAfter === 'item_history' ? { _test_interrupt: 'after_history' } : {}),
+      }).catch((e) => ({ data: e?.response?.data || { error: e?.message } }));
+      if (interruptAfter === 'item_history' && res?.data?.interrupted) return;
+      if (!res?.data?.success) throw new Error(`Stock record ${i.id}: ${res?.data?.error || 'move failed'}`);
+      movedItems.push({ id: i.id, transfer_id: res.data.transfer_id });
+    }, 3);
     if (interruptAfter === 'item_history') return stop();
 
     // 5. Loose stored property, material instances, tote home pointers.

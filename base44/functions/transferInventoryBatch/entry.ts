@@ -18,13 +18,105 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
  * CONTAINER MOVE: transfer_type='container_move' moves a container itself.
  * Only updates StorageContainer.location_id + syncs contained items' location_id.
  * Does NOT change inventory quantities.
+ *
+ * RECORD RELOCATE: transfer_type='record_relocate' moves ONE whole InventoryItem record to another
+ * physical location (Storage E.7.3). Same record id, on-hand, reserved, cost, restricted commitment,
+ * PO/receipt links; nothing is split, merged, released or recreated. Only location_id changes.
+ * Recoverable + idempotent per request_key: transfer (pending) + audit are written BEFORE the record
+ * moves; the transfer is completed and the mutation log written after. A retry with the same key
+ * finishes whatever is missing and never moves or records twice. Also used by location removal.
  */
+
+const isUnassignedLoc = (l) => l?.system_key === 'unassigned' || l?.location_area === 'UNASSIGNED_SYSTEM';
+const KEY_RE = /^[A-Za-z0-9_-]{8,160}$/;
+
+async function relocateRecord(base44, user, p, now, startTime) {
+  const db = base44.asServiceRole.entities;
+  const fail = (error, status, code) => Response.json({ success: false, error, code }, { status });
+  const itemId = p.inventory_item_id;
+  const destId = p.destination_location_id;
+  const key = p.request_key;
+  if (!itemId || !destId) return fail('inventory_item_id and destination_location_id are required', 400, 'MISSING_FIELD');
+  if (!KEY_RE.test(String(key || ''))) return fail('A valid request_key is required', 400, 'MISSING_KEY');
+  const batchId = KEY_RE.test(String(p.batch_id || '')) ? p.batch_id : key;
+
+  const [item] = await db.InventoryItem.filter({ id: itemId });
+  if (!item) return fail('Inventory record not found', 404, 'NOT_FOUND');
+  let [tf] = await db.InventoryTransfer.filter({ batch_id: batchId, inventory_item_id: itemId });
+  if (tf && tf.to_location_id !== destId) return fail('This request was already used for a different destination', 409, 'KEY_REUSED');
+  const alreadyMoved = !!tf && item.location_id === destId;
+  const fromId = alreadyMoved ? (tf.from_location_id === 'UNASSIGNED' ? null : tf.from_location_id) : (item.location_id || null);
+
+  if (!alreadyMoved) {
+    const [dest] = await db.Location.filter({ id: destId });
+    if (!dest) return fail('Destination location not found', 404, 'DEST_NOT_FOUND');
+    if (dest.active === false || dest.removal_state) return fail('Destination location is removed or no longer active', 409, 'DEST_INACTIVE');
+    // Removal-origin requests are only honored while the record really sits at a location being removed.
+    let fromRemoval = false;
+    if (p.origin === 'location_removal' && item.location_id) {
+      const [src] = await db.Location.filter({ id: item.location_id });
+      fromRemoval = src?.removal_state === 'removing';
+      if (!fromRemoval) return fail('Source location is not being removed', 409, 'SOURCE_MISMATCH');
+    }
+    if (isUnassignedLoc(dest) && !fromRemoval) return fail('Choose a physical storage location, not Unassigned', 409, 'DEST_NOT_ELIGIBLE');
+    if (dest.system_key && !isUnassignedLoc(dest)) return fail('Choose a physical storage location, not Receiving', 409, 'DEST_NOT_ELIGIBLE');
+    if ('expected_location_id' in p && (item.location_id || null) !== (p.expected_location_id || null)) {
+      return fail('This stock was moved by someone else. Refresh and try again.', 409, 'SOURCE_MISMATCH');
+    }
+    if (item.location_id === destId) return fail('Stock is already at this location', 409, 'SAME_LOCATION');
+    if (item.container_id && !fromRemoval) {
+      const [ctr] = await db.StorageContainer.filter({ id: item.container_id });
+      if (ctr && ctr.active !== false && ctr.status !== 'archived') return fail('This stock is inside a tote. Move the tote instead.', 409, 'IN_CONTAINER');
+    }
+  }
+
+  const qty = Number(item.quantity_on_hand) || 0;
+  const reserved = Number(item.quantity_reserved) || 0;
+  const fromRemoval = p.origin === 'location_removal';
+  const note = String(p.notes || '').slice(0, 500) || 'Whole inventory record relocated';
+  // 1. History first (pending), so a moved record can never lack its movement history.
+  if (!tf) tf = await db.InventoryTransfer.create({
+    part_id: item.part_id, inventory_item_id: item.id, from_location_id: fromId || 'UNASSIGNED', to_location_id: destId, qty_moved: qty,
+    transfer_type: fromRemoval ? 'admin_correction' : 'inventory_move', transfer_reason: fromRemoval ? 'correction' : 'other', transfer_status: 'pending',
+    from_container_id: item.container_id || null, to_container_id: item.container_id || null,
+    performed_by: user.id, performed_at: now, batch_id: batchId,
+    notes: `${note}. Whole record: quantity ${qty}, reserved ${reserved}; cost, reservations and links unchanged.`,
+  });
+  const [audit] = await db.InventoryAuditLog.filter({ related_entity_type: 'InventoryTransfer', related_entity_id: tf.id });
+  if (!audit) await db.InventoryAuditLog.create({
+    part_id: item.part_id, inventory_item_id: item.id, action_type: 'move', qty_before: qty, qty_after: qty, qty_changed: 0,
+    from_location_id: fromId, to_location_id: destId, performed_by: user.id, performed_at: now,
+    notes: `Whole-record relocation (no stock change, reserved ${reserved} kept)`, related_entity_type: 'InventoryTransfer', related_entity_id: tf.id,
+  });
+  if (p._test_interrupt === 'after_history' && user.role === 'admin') {
+    return Response.json({ success: false, interrupted: true, error: 'Relocation interrupted (test). Retry to finish.', transfer_id: tf.id }, { status: 503 });
+  }
+  // 2. Move: only location_id changes (partial update, so quantities/reservations are never overwritten).
+  if (!alreadyMoved) await db.InventoryItem.update(item.id, { location_id: destId });
+  // 3. Complete history.
+  if (tf.transfer_status !== 'completed') await db.InventoryTransfer.update(tf.id, { transfer_status: 'completed' });
+  const [mlog] = await db.InventoryMutationLog.filter({ idempotency_key: key });
+  if (!mlog) await db.InventoryMutationLog.create({
+    idempotency_key: key, mutation_type: 'move', part_id: item.part_id, inventory_item_id: item.id,
+    from_location_id: fromId, to_location_id: destId, qty, qty_before: qty, qty_after: qty,
+    user_id: user.id, result_status: 'success', mutation_record_id: tf.id, execution_time_ms: Date.now() - startTime,
+    payload_snapshot: JSON.stringify({ transfer_type: 'record_relocate', whole_record_reassignment: true, quantity_reserved: reserved,
+      location_removal_id: p.removal_id || null }),
+  });
+  const others = await db.InventoryItem.filter({ part_id: item.part_id, location_id: destId });
+  return Response.json({
+    success: true, idempotent_hit: alreadyMoved, transfer_type: 'record_relocate', transfer_id: tf.id,
+    inventory_item_id: item.id, from_location_id: fromId, to_location_id: destId,
+    quantity_on_hand: qty, quantity_reserved: reserved, quantity_available: qty - reserved,
+    other_records_at_destination: others.filter((o) => o.id !== item.id).length,
+  });
+}
 
 Deno.serve(async (req) => {
   const startTime = Date.now();
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await base44.auth.me().catch(() => null);
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     // Service-role writes must not be callable by external/company project users.
@@ -190,8 +282,10 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (effectiveTransferType === 'record_relocate') return await relocateRecord(base44, user, payload, now, startTime);
+
     // ═══════════════════════════════════════
-    // INVENTORY BATCH MOVE — main path
+    // INVENTORY BATCH MOVE — main path (available quantity only)
     // ═══════════════════════════════════════
     if (!lines || !Array.isArray(lines) || lines.length === 0) {
       return Response.json({ error: 'lines[] required for inventory moves' }, { status: 400 });
@@ -280,6 +374,12 @@ Deno.serve(async (req) => {
       try {
         const fromLocationId = invItem.location_id;
         const fromContainerId = invItem.container_id || null;
+
+        // Re-check availability right before writing: reserved units can never be transferred.
+        const [fresh] = await base44.asServiceRole.entities.InventoryItem.filter({ id: invItem.id });
+        const freshAvailable = (fresh?.quantity_on_hand || 0) - (fresh?.quantity_reserved || 0);
+        if (!fresh || line.qty > freshAvailable) throw new Error(`Insufficient qty: available=${freshAvailable}, requested=${line.qty}`);
+        invItem.quantity_on_hand = fresh.quantity_on_hand;
 
         // Decrement source
         const newSourceQty = (invItem.quantity_on_hand || 0) - line.qty;
