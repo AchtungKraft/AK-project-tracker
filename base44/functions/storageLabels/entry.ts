@@ -135,7 +135,8 @@ Deno.serve(async(req)=>{
           }
           const qr=`AK_CTR:${label.id}`;
           if(label.qr_code_value!==qr) label=await db.entities.StorageLabel.update(label.id,{qr_code_value:qr});
-          labels.push({id:label.id,short_code:shortCode,qr_code_value:qr,container_type:type,label_state:label.status});
+          labels.push({id:label.id,short_code:shortCode,qr_code_value:qr,container_type:type,label_state:label.status,
+            name:label.name||'',storage_category_id:label.storage_category_id||null});
         }
         await db.entities.StorageLabelBatch.update(batch.id,{status:'ready',label_ids:labels.map(l=>l.id),batch_code:batchCode});
       }catch(e){
@@ -250,8 +251,9 @@ Deno.serve(async(req)=>{
     }
 
     if(action==='save_label_settings'){
-      // Explicit save from the tote label print dialog: name and storage category only.
-      // Never touches contents, inventory, location or QR identity.
+      // Name and storage category only, for activated totes (container_id) and unused labels (label_id).
+      // An unused label keeps its own values; once activated, the tote is the canonical record.
+      // Never touches contents, inventory, location, owner, project or QR identity.
       const items=input.items;
       if(!Array.isArray(items)||items.length<1||items.length>50) return reply({error:'1 to 50 containers required'},400);
       // New assignments must target an active category (read by id so a just-deactivated one is seen).
@@ -263,11 +265,19 @@ Deno.serve(async(req)=>{
       }
       const plan=[];
       for(const it of items){
-        if(typeof it?.container_id!=='string') return reply({error:'container_id required'},400);
+        let containerId=typeof it?.container_id==='string'?it.container_id:null;
+        let label=null;
+        if(!containerId){
+          if(typeof it?.label_id!=='string') return reply({error:'container_id or label_id required'},400);
+          [label]=await db.entities.StorageLabel.filter({id:it.label_id});
+          if(!label||label.status==='voided') return reply({error:'Label unavailable: '+it.label_id},404);
+          // Already activated elsewhere: the tote is canonical, so the change goes to the tote.
+          if(label.status==='activated'){ containerId=label.container_id; label=null; if(!containerId) return reply({error:'Activated label has no tote. Admin review required.'},409); }
+        }
         const patch={};
         if(it.name!==undefined){
           const n=typeof it.name==='string'?it.name.trim().slice(0,100):'';
-          if(!n) return reply({error:'Container name cannot be blank'},400);
+          if(!n&&!label) return reply({error:'Container name cannot be blank'},400);
           patch.name=n;
         }
         if(it.storage_category_id!==undefined){
@@ -275,14 +285,19 @@ Deno.serve(async(req)=>{
           patch.storage_category_id=it.storage_category_id;
         }
         if(!Object.keys(patch).length) continue;
-        const [c]=await db.entities.StorageContainer.filter({id:it.container_id});
-        if(!c||c.active===false||c.status==='archived') return reply({error:'Container unavailable: '+it.container_id},404);
-        plan.push({id:c.id,patch});
+        if(label){ plan.push({kind:'label',id:label.id,key:it.label_id,patch}); continue; }
+        const [c]=await db.entities.StorageContainer.filter({id:containerId});
+        if(!c||c.active===false||c.status==='archived') return reply({error:'Container unavailable: '+containerId},404);
+        plan.push({kind:'container',id:c.id,key:it.label_id||c.id,patch});
       }
       const saved=[];
+      const now=new Date().toISOString();
       for(const p of plan){
-        const u=await db.entities.StorageContainer.update(p.id,p.patch);
-        saved.push({id:u.id,name:u.name,storage_category_id:u.storage_category_id||null});
+        const u=p.kind==='label'
+          ? await db.entities.StorageLabel.update(p.id,{...p.patch,config_updated_at:now,config_updated_by:user.id})
+          : await db.entities.StorageContainer.update(p.id,p.patch);
+        saved.push({id:p.key,kind:p.kind,container_id:p.kind==='container'?u.id:null,
+          name:u.name||'',storage_category_id:u.storage_category_id||null});
       }
       return reply({success:true,saved});
     }
@@ -302,10 +317,17 @@ Deno.serve(async(req)=>{
       const [batch]=await db.entities.StorageLabelBatch.filter({id:input.batch_id});
       if(!batch) return reply({error:'Batch not found'},404);
       if(batch.status==='voided') return reply({error:'This batch has been retired and cannot be reprinted'},409);
-      const labels=await db.entities.StorageLabel.filter({batch_id:batch.id});
+      const labels=(await db.entities.StorageLabel.filter({batch_id:batch.id})).filter(l=>l.status!=='voided').sort((a,b)=>a.sequence-b.sequence);
+      // Unused labels: their saved name/category. Activated labels: the tote's current values (canonical).
+      const ctrIds=labels.map(l=>l.status==='activated'&&l.container_id).filter(Boolean);
+      const ctrs=new Map((ctrIds.length?await db.entities.StorageContainer.filter({id:{$in:ctrIds}}):[]).map(c=>[c.id,c]));
       return reply({success:true,batch_id:batch.id,batch_code:batch.batch_code,
-        labels:labels.filter(l=>l.status!=='voided').sort((a,b)=>a.sequence-b.sequence)
-          .map(l=>({id:l.id,short_code:l.short_code,qr_code_value:l.qr_code_value,container_type:l.container_type,label_state:l.status}))});
+        labels:labels.map(l=>{
+          const c=l.status==='activated'?ctrs.get(l.container_id):null;
+          const live=c&&c.active!==false&&c.status!=='archived';
+          return {id:l.id,short_code:l.short_code,qr_code_value:l.qr_code_value,container_type:l.container_type,label_state:l.status,
+            container_id:live?c.id:null,name:(c?c.name:l.name)||'',storage_category_id:(c?c.storage_category_id:l.storage_category_id)||null};
+        })});
     }
 
     if(action==='lookup'){
@@ -317,6 +339,7 @@ Deno.serve(async(req)=>{
         if(label.status==='reserved'||label.status==='activating'){
           return reply({success:true,reserved:true,container:{
             id:label.id,short_code:label.short_code,container_type:label.container_type,
+            name:label.name||'',storage_category_id:label.storage_category_id||null,
           }});
         }
         if(label.status==='voided') return reply({error:'Label has been voided'},409);
@@ -364,7 +387,18 @@ Deno.serve(async(req)=>{
       }
       const [client]=ownerId?await db.entities.ClientAccount.filter({id:ownerId}):[null];
       if(ownerId&&(!client||client.status==='inactive')) return reply({error:'Client Account not active or unavailable'},400);
-      const name=typeof input.name==='string'?input.name.trim().slice(0,100):'';
+      // Name/category default to what was saved on the unused label; staff may change them here.
+      const name=(typeof input.name==='string'?input.name.trim().slice(0,100):'')||(label.name||'').trim();
+      let categoryId=label.storage_category_id||null;
+      if(input.storage_category_id!==undefined){
+        const want=input.storage_category_id;
+        if(want!==null&&typeof want!=='string') return reply({error:'Invalid sticker category'},400);
+        if(want&&want!==categoryId){
+          const [cat]=await db.entities.StorageLabelCategory.filter({id:want});
+          if(!cat||cat.active===false) return reply({error:'That sticker category is inactive or no longer exists'},400);
+        }
+        categoryId=want||null;
+      }
       if(label.status==='activated') return reply({error:'Label already activated. Scan to open its existing box.'},409);
       if(!['reserved','activating'].includes(label.status)) return reply({error:'Label is not reservable'},409);
 
@@ -384,6 +418,7 @@ Deno.serve(async(req)=>{
           name:name||label.short_code,short_code:label.short_code,
           qr_code_value:qr,container_type:label.container_type,
           label_batch_id:label.batch_id,label_state:'activated',
+          ...(categoryId?{storage_category_id:categoryId}:{}),
           ...(project?{project_id:project.id}:{}),
           ...(client?{client_account_id:client.id}:{}),
           location_id:location.id,status:'active',active:true,

@@ -78,7 +78,8 @@ async function resolveCode(db, raw) {
     const [label] = await db.entities.StorageLabel.filter({ id: p.id });
     if (label) {
       if (label.status === 'reserved' || label.status === 'activating') {
-        return { kind: 'reserved', label: { id: label.id, short_code: label.short_code, container_type: label.container_type } };
+        return { kind: 'reserved', label: { id: label.id, short_code: label.short_code, container_type: label.container_type,
+          name: label.name || '', storage_category_id: label.storage_category_id || null } };
       }
       if (label.status === 'voided') return { error: 'This label has been voided', status: 409 };
       const matches = await db.entities.StorageContainer.filter({ qr_code_value: `AK_CTR:${label.id}` });

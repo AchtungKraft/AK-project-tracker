@@ -43,6 +43,34 @@
       ],
       "default": "reserved"
     },
+    "name": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Sticker name saved while the label is unused (blank = unnamed). Copied to the tote on activation; after activation the tote's name is canonical."
+    },
+    "storage_category_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "StorageLabelCategory saved while the label is unused (null = General Storage). Copied to the tote on activation; after activation the tote's category is canonical."
+    },
+    "config_updated_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When the unused label's name/category was last saved"
+    },
+    "config_updated_by": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "container_id": {
       "type": "string",
       "description": "StorageContainer created on activation"

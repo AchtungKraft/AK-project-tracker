@@ -31,7 +31,8 @@ export default function NewStickersPanel({ restore = false }) {
   const [busy, setBusy] = useState(false);
   // Returning from the print page restores the same reserved batch (no new numbers).
   const [restored] = useState(() => { const j = restore && loadPrintJob(); return j?.source === 'new' ? j : null; });
-  const [drafts, setDrafts] = useState(restored?.drafts || []);
+  // Printing only opens after names/categories were saved, so the restored values are the saved baseline.
+  const [drafts, setDrafts] = useState(() => (restored?.drafts || []).map((d) => ({ ...d, saved_name: d.name.trim(), saved_category_id: d.category_id })));
   const [batchCode, setBatchCode] = useState(restored?.batchCode || '');
   const openPrint = useOpenStickerPrint({ title: `Stickers ${batchCode}`, returnTo: '/storage?print=new', source: 'new', drafts, batchCode });
   const requestKey = useRef(newKey());

@@ -34,23 +34,29 @@ export default function ToteLabelStudio({ drafts, onChange, categories, onTherma
   const pages = paginate(labels).length;
 
   const update = (key, patch) => onChange(drafts.map(d => (d.key === key ? { ...d, ...patch } : d)));
-  const print = () => {
+  // Name/category are persisted on the tote or unused label (never only in this screen). Returns false on failure.
+  const persist = async (quiet) => {
+    if (!pending.length) return true;
+    if (pending.some(p => p.container_id && p.name === '')) { toast({ title: 'Tote names cannot be blank', variant: 'destructive' }); return false; }
+    setSaving(true);
+    try {
+      const saved = await saveLabelSettings(pending);
+      onChange(markSaved(drafts, saved));
+      ['storageContainers', 'storageMobileContainer', 'storageMobileSearch', 'storageMobileRecent']
+        .forEach(k => queryClient.invalidateQueries({ queryKey: [k] }));
+      if (!quiet) toast({ title: `Saved ${saved.length} sticker${saved.length === 1 ? '' : 's'}` });
+      return true;
+    } catch (e) { toast({ title: 'Save failed', description: e.message, variant: 'destructive' }); return false; }
+    finally { setSaving(false); }
+  };
+  const print = async () => {
+    if (!(await persist(true))) return;
     try {
       if (format === 'thermal') return onThermal();
       if (!printLetterFn(labels)) toast({ title: 'Pop-up blocked', description: 'Allow pop-ups to print labels.', variant: 'destructive' });
     } catch (e) { toast({ title: 'Cannot print', description: e.message, variant: 'destructive' }); }
   };
-  const save = async () => {
-    if (pending.some(p => p.name === '')) return toast({ title: 'Container names cannot be blank', variant: 'destructive' });
-    setSaving(true);
-    try {
-      const saved = await saveLabelSettings(pending);
-      onChange(markSaved(drafts, saved));
-      queryClient.invalidateQueries({ queryKey: ['storageContainers'] });
-      toast({ title: `Saved ${saved.length} container${saved.length === 1 ? '' : 's'}` });
-    } catch (e) { toast({ title: 'Save failed', description: e.message, variant: 'destructive' }); }
-    finally { setSaving(false); }
-  };
+  const save = () => persist(false);
 
   return (
     <div className="space-y-3">
@@ -81,13 +87,13 @@ export default function ToteLabelStudio({ drafts, onChange, categories, onTherma
       )}
       {format === 'letter' && <ToteLabelPreview labels={labels} scale={previewScale} />}
       <div className="flex flex-col sm:flex-row gap-2">
-        <Button onClick={print} disabled={!printable} className="flex-1 gap-2">
-          <Printer className="w-4 h-4" /> Print {drafts.length} label{drafts.length === 1 ? '' : 's'}{format === 'letter' ? ` (${pages} page${pages === 1 ? '' : 's'})` : ''}
+        <Button onClick={print} disabled={!printable || saving} className="flex-1 gap-2">
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />} Print {drafts.length} label{drafts.length === 1 ? '' : 's'}{format === 'letter' ? ` (${pages} page${pages === 1 ? '' : 's'})` : ''}
         </Button>
         {pending.length > 0 && (
           <Button variant="outline" onClick={save} disabled={saving} className="flex-1 gap-2">
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            Save name/category to {pending.length} container{pending.length === 1 ? '' : 's'}
+            Save name/category to {pending.length} sticker{pending.length === 1 ? '' : 's'}
           </Button>
         )}
       </div>

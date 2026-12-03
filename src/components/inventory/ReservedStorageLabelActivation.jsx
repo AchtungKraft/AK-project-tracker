@@ -9,6 +9,8 @@ import ProjectPickerPanel from "@/components/storageMobile/pickers/ProjectPicker
 import ClientPickerPanel from "@/components/storageMobile/pickers/ClientPickerPanel";
 import LocationBrowser from "@/components/storageMobile/pickers/LocationBrowser";
 import { projectSubtitle } from "@/components/storageMobile/pickers/projectPickerModel";
+import CategorySelect from "@/components/inventory/labels/CategorySelect";
+import { useStorageCategories } from "@/components/inventory/labels/useStorageCategories";
 
 /**
  * Reserved-label activation supports an existing project OR a client-only box.
@@ -21,7 +23,11 @@ export default function ReservedStorageLabelActivation({ container, locations = 
   const [client, setClient] = useState(null);
   const [location, setLocation] = useState(null); // { id, name, parent }
   const [picking, setPicking] = useState(null); // project | client | location
-  const [name, setName] = useState('');
+  // Restored from what was saved when the sticker was generated; staff can confirm or change it.
+  const [name, setName] = useState(container.name || '');
+  const [categoryId, setCategoryId] = useState(container.storage_category_id || null);
+  const { data: categories = [], isLoading: catsLoading } = useStorageCategories();
+  const categoryMissing = !catsLoading && categoryId && !categories.some((c) => c.id === categoryId);
   const [busy, setBusy] = useState(false);
 
   const projectId = project?.id || '';
@@ -40,13 +46,13 @@ export default function ReservedStorageLabelActivation({ container, locations = 
   };
 
   const activate = async () => {
-    if (!validOwner || !location || busy) return;
+    if (!validOwner || !location || categoryMissing || busy) return;
     setBusy(true);
     try {
       const response = await base44.functions.invoke('storageLabels', {
         action: 'activate', label_id: container.id,
         ...(mode === 'project' ? { project_id: projectId } : { client_account_id: client.id }),
-        location_id: location.id, name: name.trim(),
+        location_id: location.id, name: name.trim(), storage_category_id: categoryId,
       });
       const result = response?.data || response;
       if (result?.error || !result?.success) throw new Error(result?.error || 'Activation failed');
@@ -93,17 +99,23 @@ export default function ReservedStorageLabelActivation({ container, locations = 
       )}
       <PickerField label="Physical location *" icon={MapPin} placeholder="Search or scan a location" disabled={busy}
         value={location?.name} subtitle={location?.parent} onOpen={() => setPicking('location')} />
-      <label className="block text-sm text-gray-300">Box description (optional)
+      <label className="block text-sm text-gray-300">Tote name (optional)
         <Input value={name} onChange={e => setName(e.target.value)} maxLength={100}
           placeholder="Interior trim and loose hardware" disabled={busy} className="mt-1 h-11" />
       </label>
+      <div className="text-sm text-gray-300 space-y-1">
+        <span>Sticker category</span>
+        <CategorySelect categories={categories} value={categoryMissing ? undefined : categoryId}
+          placeholder="Choose a category" onChange={setCategoryId} className="h-11" />
+        {categoryMissing && <p className="text-xs text-amber-400">The category saved on this sticker no longer exists. Choose one to continue.</p>}
+      </div>
       <div className="border border-gray-800 rounded-md p-3 text-xs text-gray-400 space-y-1">
         <p className="flex gap-1"><MapPin className="w-3.5 h-3.5 shrink-0" />Moving the box does not change its QR code or owner.</p>
         <p className="flex gap-1"><PackageCheck className="w-3.5 h-3.5 shrink-0" />Photographed property stays separate from Parts Tracker stock.</p>
       </div>
     </div>
     <div className="p-4 border-t border-gray-800 space-y-2" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)' }}>
-      <Button onClick={activate} disabled={busy || !validOwner || !location} className="w-full h-12">
+      <Button onClick={activate} disabled={busy || !validOwner || !location || categoryMissing} className="w-full h-12">
         {busy && <Loader2 className="w-4 h-4 mr-2 animate-spin" />} Activate Box
       </Button>
       <Button onClick={onCancel} variant="outline" disabled={busy} className="w-full h-11">Scan Another</Button>
