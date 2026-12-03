@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { 
-  Search, ChevronRight, Package, LayoutGrid, List, X, ArrowLeft, ScanLine, Printer, MapPin, AlertTriangle, Camera, Palette, Smartphone
+  Search, ChevronRight, Package, LayoutGrid, List, X, ArrowLeft, ScanLine, Printer, MapPin, AlertTriangle, Camera, Palette, Smartphone, Trash2
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
@@ -771,6 +771,9 @@ export default function InventoryLocations({ onPartClick, urlLocationId }) {
             <Button asChild size="sm" variant="outline" className="h-9 gap-1.5 border-gray-700 text-gray-300 hover:border-red-700 shrink-0">
               <Link to="/storage"><Smartphone className="w-4 h-4" /> Storage Mobile</Link>
             </Button>
+            {isAdmin && <Button asChild size="sm" variant="outline" className="h-9 gap-1.5 border-gray-700 text-gray-300 hover:border-red-700 shrink-0">
+              <Link to="/storage/deleted"><Trash2 className="w-4 h-4" /> Recently Deleted</Link>
+            </Button>}
             {/* Scan + View toggle */}
             <Button size="sm" variant="outline" onClick={() => {setScanIntent("browse");setScannerOpen(true)}}
               className="h-9 gap-1.5 border-gray-700 text-gray-300 hover:text-red-400 hover:border-red-700 shrink-0">

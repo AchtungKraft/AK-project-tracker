@@ -3,7 +3,8 @@ import { useLocalPreference } from "@/components/inventory/photos/useLocalPrefer
 import PhotoViewer from "@/components/inventory/photos/PhotoViewer";
 import SelectionToolbar from "../actions/SelectionToolbar";
 import SelectionDialogs from "../actions/SelectionDialogs";
-import { selectionActions } from "../actions/storageActions";
+import { contentDeleteAction, selectionActions } from "../actions/storageActions";
+import DeleteSelectedDialog from "./DeleteSelectedDialog";
 import { itemKey, useToteContents } from "./useToteContents";
 import { entryAsPhoto } from "./contentLabels";
 import ContentsToolbar from "./ContentsToolbar";
@@ -26,7 +27,11 @@ export default function ToteContentsView({ tote, onOpenItem }) {
   const chosen = useMemo(() => items.filter((i) => selected.has(itemKey(i))), [items, selected]);
   const entries = chosen.filter((i) => i.kind === 'entry');
   const photos = chosen.filter((i) => i.kind === 'photo');
-  const actions = useMemo(() => selectionActions({ unsorted: photos.length, groups: entries.map(asGroup) }), [photos.length, entries]);
+  const [viewerTarget, setViewerTarget] = useState(null);
+  const actions = useMemo(() => {
+    const sel = { unsorted: photos.length, groups: entries.map(asGroup) };
+    return [...selectionActions(sel), contentDeleteAction(sel)].filter(Boolean);
+  }, [photos.length, entries]);
 
   const toggle = useCallback((item) => setSelected((s) => {
     const n = new Set(s); const k = itemKey(item);
@@ -35,7 +40,10 @@ export default function ToteContentsView({ tote, onOpenItem }) {
   }), []);
   const viewPhoto = useCallback((id) => setViewer(unsorted.findIndex((p) => p.id === id)), [unsorted]);
   const open = useCallback((item) => (item.kind === 'entry' ? onOpenItem(item.id, itemSeed(item)) : viewPhoto(item.id)), [onOpenItem, viewPhoto]);
-  const endSelect = useCallback(() => { setSelecting(false); setSelected(new Set()); setDialog(null); }, []);
+  const endSelect = useCallback(() => { setSelecting(false); setSelected(new Set()); setDialog(null); setViewerTarget(null); }, []);
+  const closeDialog = () => { setDialog(null); setViewerTarget(null); };
+  // Unsorted photo opened in the viewer: Delete Photo goes through the same dialog as a selection.
+  const onViewerAction = (key, photo) => { setViewer(null); setViewerTarget([photo]); setDialog(key); };
   const onAction = (key) => {
     if (key === 'view') return viewPhoto(photos[0].id);
     if (['open', 'capture', 'separate'].includes(key)) { onOpenItem(entries[0].id, itemSeed(entries[0]), key === 'open' ? null : key); return endSelect(); }
@@ -53,10 +61,14 @@ export default function ToteContentsView({ tote, onOpenItem }) {
           actions={actions} onAction={onAction} hint="Tap items or photos to select them." />
       )}
       {viewer != null && viewer >= 0 && (
-        <PhotoViewer photos={unsorted} index={viewer} total={unsorted.length} hasMore={false} loadMore={() => {}} onIndex={setViewer} onClose={() => setViewer(null)} />
+        <PhotoViewer photos={unsorted} index={viewer} total={unsorted.length} hasMore={false} loadMore={() => {}} onIndex={setViewer} onClose={() => setViewer(null)} onAction={onViewerAction} />
       )}
-      <SelectionDialogs tote={tote} dialog={dialog} photos={organizeTarget} moveEntries={entries} movePhotos={photos}
-        onClose={() => setDialog(null)} onDone={endSelect} />
+      {dialog === 'delete_selected' && (
+        <DeleteSelectedDialog toteId={tote.id} photos={photos.map((p) => p.cover).filter(Boolean)} entries={entries}
+          onClose={closeDialog} onDone={endSelect} />
+      )}
+      <SelectionDialogs tote={tote} dialog={dialog} photos={viewerTarget || organizeTarget} moveEntries={entries} movePhotos={photos}
+        onClose={closeDialog} onDone={endSelect} />
     </div>
   );
 }

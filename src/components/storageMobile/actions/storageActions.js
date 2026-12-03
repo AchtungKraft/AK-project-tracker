@@ -40,6 +40,18 @@ export function photoRemovalActions(sel) {
 }
 
 /**
+ * Contents mode: Delete Selected (N) for unsorted photos and whole documented items.
+ * Tracked-inventory items are protected; the dialog lists them, nothing is skipped silently.
+ */
+export function contentDeleteAction(sel) {
+  const total = sel.unsorted + sel.groups.length;
+  if (!total) return null;
+  const allProtected = sel.groups.filter((g) => g.tracked).length === total;
+  const lock = allProtected ? { disabled: true, reason: 'Linked to tracked Parts Tracker inventory. Change or remove that stock in Parts Tracker first.' } : {};
+  return def('delete_selected', `Delete Selected (${total})`, Trash2, { destructive: true, ...lock });
+}
+
+/**
  * sel: { unsorted: number, groups: [{ id, size, selected, identified, tracked }] }
  * opts.photoLevel: individual photos are selected (Photos mode) rather than whole items (Contents mode).
  * opts.canOpen / opts.canMove: the screen can open item detail / move contents.

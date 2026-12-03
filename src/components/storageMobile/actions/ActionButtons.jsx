@@ -8,10 +8,10 @@ export default function ActionButtons({ actions, onAction, size = 'sm', classNam
   return (
     <div className="space-y-1">
       <div className={cn("flex flex-wrap gap-1.5", className)}>
-        {actions.map(({ key, label, icon: Icon, primary, disabled }) => (
-          <Button key={key} type="button" variant={primary ? 'default' : 'outline'} disabled={disabled} onClick={() => onAction(key)}
+        {actions.map(({ key, label, icon: Icon, primary, destructive, disabled }) => (
+          <Button key={key} type="button" variant={destructive ? 'destructive' : primary ? 'default' : 'outline'} disabled={disabled} onClick={() => onAction(key)}
             className={cn("gap-1.5 text-xs", size === 'lg' ? "h-11 flex-1 basis-[calc(50%-0.375rem)]" : "h-9 px-2.5",
-              !primary && "border-gray-700 text-gray-100")}>
+              destructive ? "bg-red-700 hover:bg-red-800 text-white" : !primary && "border-gray-700 text-gray-100")}>
             {Icon && <Icon className="w-4 h-4 shrink-0" />}<span className="truncate">{label}</span>
           </Button>
         ))}
