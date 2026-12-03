@@ -29,10 +29,13 @@ export function photoRemovalActions(sel) {
   const count = sel.unsorted + sel.groups.reduce((n, g) => n + (g.selected || 0), 0);
   if (!count) return [];
   const tracked = sel.groups.some((g) => g.tracked);
-  const lock = tracked ? { disabled: true, reason: 'Photos of tracked inventory items are managed from Parts Tracker.' } : {};
+  // Tracked items: photos are documentation, so they can be deleted, but the item keeps at least one.
+  const emptiesTracked = sel.groups.some((g) => g.tracked && (g.selected || 0) >= (g.size || 0));
+  const unsortLock = tracked ? { disabled: true, reason: 'Tracked inventory items keep their photos. Delete an outdated photo instead.' } : {};
+  const deleteLock = emptiesTracked ? { disabled: true, reason: 'A tracked inventory item must keep at least one photo. Capture the replacement first.' } : {};
   return [
-    ...(sel.groups.length ? [def('unsort', 'Remove from Content', Inbox, lock)] : []),
-    def('delete_photos', count === 1 ? 'Delete Photo' : 'Delete Photos', Trash2, lock),
+    ...(sel.groups.length ? [def('unsort', 'Remove from Content', Inbox, unsortLock)] : []),
+    def('delete_photos', count === 1 ? 'Delete Photo' : 'Delete Photos', Trash2, deleteLock),
   ];
 }
 

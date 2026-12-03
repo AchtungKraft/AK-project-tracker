@@ -1,7 +1,7 @@
 // Storage Mobile canonical action rules: actions follow the selected object, not the screen.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { itemActions, selectionActions } from '../src/components/storageMobile/actions/storageActions.js';
+import { itemActions, selectionActions, photoRemovalActions } from '../src/components/storageMobile/actions/storageActions.js';
 
 const keys = (a) => a.map((x) => x.key);
 const item = (o = {}) => ({ id: 'e1', size: 2, selected: 2, identified: false, tracked: false, ...o });
@@ -56,4 +56,14 @@ test('Photos mode: part of an item selected cannot be moved; separate allowed', 
 test('admin panel (no open/move): organizing only', () => {
   const a = selectionActions({ unsorted: 0, groups: [item()] }, { photoLevel: true, canOpen: false, canMove: false });
   assert.deepEqual(keys(a), ['details', 'identify', 'separate', 'group']);
+});
+
+test('tracked item photos: delete allowed while one photo remains, unsort locked', () => {
+  const some = photoRemovalActions({ unsorted: 0, groups: [item({ tracked: true, size: 3, selected: 1 })] });
+  assert.equal(some.find((x) => x.key === 'delete_photos').disabled, undefined);
+  assert.equal(some.find((x) => x.key === 'unsort').disabled, true);
+  const all = photoRemovalActions({ unsorted: 0, groups: [item({ tracked: true, size: 2, selected: 2 })] });
+  assert.equal(all.find((x) => x.key === 'delete_photos').disabled, true);
+  const untracked = photoRemovalActions({ unsorted: 1, groups: [item({ size: 2, selected: 2 })] });
+  assert.ok(untracked.every((x) => !x.disabled));
 });

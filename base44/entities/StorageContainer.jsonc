@@ -106,7 +106,7 @@
         "archived"
       ],
       "default": "active",
-      "description": "Container status. archived = deleted tote / box: kept for history; its QR resolves to 'no longer active' and its number is never reused."
+      "description": "Container status. archived = deleted tote / box: kept for history; its QR resolves to a retired-tote message and its number is never reused. An administrator can restore it (same record, same QR) from Recently Deleted."
     },
     "active": {
       "type": "boolean",
@@ -142,6 +142,20 @@
         "null"
       ],
       "description": "StorageCustodyEvent that recorded the deletion"
+    },
+    "deletion_claim_key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Operation key of the single deletion that holds this tote. Set by an atomic compare-and-set in storageDeletion so concurrent deletions cannot both proceed. Cleared on abort or restore."
+    },
+    "deletion_claimed_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
     }
   },
   "required": [

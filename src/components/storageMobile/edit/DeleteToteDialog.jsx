@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Info, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -19,11 +19,14 @@ export default function DeleteToteDialog({ tote, onClose, onDeleted }) {
   });
   const expected = (tote.short_code || tote.name || '').trim();
   const matches = code.trim().toUpperCase() === expected.toUpperCase();
+  const inFlight = useRef(false);
   const submit = async () => {
+    if (inFlight.current) return; // the server also enforces a single deletion per tote
+    inFlight.current = true;
     setBusy(true); setFailure(null);
     try { await deleteContainer(tote.id, code, opKey); await onDeleted(); }
     catch (e) { setFailure(e.message); if (e.preview) refetch(); }
-    finally { setBusy(false); }
+    finally { setBusy(false); inFlight.current = false; }
   };
   return (
     <OrganizeSheet title="Delete Tote / Box" description={`${tote.name} · ${tote.short_code || ''}`} busy={busy}
@@ -45,7 +48,8 @@ export default function DeleteToteDialog({ tote, onClose, onDeleted }) {
         {p.can_delete && <>
           <p className="text-xs text-gray-300">
             The tote, its documented items and photos leave every active view. Records, files and history are kept.
-            Its QR sticker will show "no longer active" and the number {tote.short_code} is never issued again.
+            Its QR sticker will show "retired tote" and the number {tote.short_code} is never issued again.
+            An administrator can restore it from Recently Deleted.
           </p>
           <label className="block space-y-1 text-xs text-gray-400">
             <span>Type <span className="font-mono text-red-300">{expected}</span> to confirm</span>

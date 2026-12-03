@@ -36,6 +36,11 @@ export default function DeletePhotosDialog({ containerId, photos, onClose, onDon
               {plan.retire.map((r) => r.name).join(', ')} will have no photos left and will be retired from this tote.
             </p>
           )}
+          {plan.tracked_items?.length > 0 && (
+            <p className="rounded border border-blue-900/60 bg-blue-950/30 p-2 text-blue-100">
+              {plan.tracked_items.join(', ')} {plan.tracked_items.length === 1 ? 'is' : 'are'} tracked inventory. Only the photo documentation changes; stock, reservations and the inventory link stay exactly as they are.
+            </p>
+          )}
           <p className="text-gray-500">No inventory, parts or purchasing records are changed.</p>
         </div>
       )}

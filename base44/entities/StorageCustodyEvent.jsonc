@@ -24,9 +24,12 @@
         "photo_undo",
         "photo_delete",
         "content_delete",
-        "container_delete"
+        "container_delete",
+        "photo_restore",
+        "content_restore",
+        "container_restore"
       ],
-      "description": "Physical custody event; informational and non-inventory. photo_group / photo_separate / photo_undo record tote photo organizing: details holds operation, state (pending|completed), moves [{photo_id, from, from_sort, to, to_sort}], source/destination/created/retired entry ids and undone_by. photo_delete / content_delete / container_delete record soft deletions by storageDeletion: details holds state (pending|completed|aborted), delete_photo_ids, unsort_photo_ids, retire_entry_ids, delete_entry_ids, archive_container_id and a snapshot."
+      "description": "Physical custody event; informational and non-inventory. photo_group / photo_separate / photo_undo record tote photo organizing: details holds operation, state (pending|completed), moves [{photo_id, from, from_sort, to, to_sort}], source/destination/created/retired entry ids and undone_by. photo_delete / content_delete / container_delete record soft deletions by storageDeletion: details holds state (pending|completed|aborted), delete_photo_ids, unsort_photo_ids, retire_entry_ids, delete_entry_ids, archive_container_id and a snapshot; restored_at/restored_by/restore_event_id once an administrator restores it. photo_restore / content_restore / container_restore record that restoration (details.source_event_id and what was restored); inventory and reservations are never restored automatically."
     },
     "stored_property_id": {
       "type": "string"

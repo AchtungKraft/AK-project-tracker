@@ -75,6 +75,12 @@ async function summarize(db, containers, withCounts = false) {
   }));
 }
 
+/** A known tote that is no longer active (deleted or archived). Identity only: no name, owner or contents. */
+const retired = (c) => ({
+  status: 410, retired: true,
+  error: `Retired tote${c.short_code ? ` ${c.short_code}` : ''}: this tote was ${c.deleted_at ? `deleted on ${c.deleted_at.slice(0, 10)}` : 'retired'}. Its QR identity is kept and is never reused. An administrator can restore it from Recently Deleted.`,
+});
+
 async function resolveCode(db, raw) {
   const p = parseCode(raw);
   if (!p) return { error: 'Not an Ächtung Kraft storage code', status: 400 };
@@ -88,14 +94,16 @@ async function resolveCode(db, raw) {
       if (label.status === 'voided') return { error: 'This label has been voided', status: 409 };
       const matches = await db.entities.StorageContainer.filter({ qr_code_value: `AK_CTR:${label.id}` });
       if (matches.length > 1) return { error: 'Duplicate box identity detected. Admin review required.', status: 409 };
-      if (!live(matches[0])) return { error: 'This tote is no longer active', status: 404 };
+      if (matches[0] && !live(matches[0])) return retired(matches[0]);
+      if (!live(matches[0])) return { error: 'This label is not attached to any tote', status: 404 };
       return { kind: 'container', container_id: matches[0].id };
     }
     const [byId] = await db.entities.StorageContainer.filter({ id: p.id });
     if (live(byId)) return { kind: 'container', container_id: byId.id };
     const [byQr] = await db.entities.StorageContainer.filter({ qr_code_value: `AK_CTR:${p.id}` });
     if (live(byQr)) return { kind: 'container', container_id: byQr.id };
-    return { error: 'No active tote for this code', status: 404 };
+    if (byId || byQr) return retired(byId || byQr);
+    return { error: 'Unknown storage code: no tote has ever used it', status: 404 };
   }
   const [loc] = p.type === 'LOCATION'
     ? await db.entities.Location.filter({ id: p.id })
@@ -216,12 +224,13 @@ Deno.serve(async (req) => {
 
     if (action === 'resolve') {
       const r = await resolveCode(db, body.code);
-      return r.error ? reply({ error: r.error }, r.status) : reply({ success: true, ...r });
+      return r.error ? reply({ error: r.error, retired: !!r.retired }, r.status) : reply({ success: true, ...r });
     }
     if (action === 'container') {
       if (!HEX.test(String(body.container_id || ''))) return reply({ error: 'Valid container_id required' }, 400);
       const [c] = await db.entities.StorageContainer.filter({ id: body.container_id });
-      if (!live(c)) return reply({ error: 'Tote not found or no longer active' }, 404);
+      if (c && !live(c)) return reply({ error: `Tote ${c.short_code || ''} has been ${c.deleted_at ? 'deleted' : 'retired'}. Its QR identity is kept; an administrator can restore it from Recently Deleted.`, retired: true }, 410);
+      if (!c) return reply({ error: 'Tote not found' }, 404);
       const [row] = await summarize(db, [c], true);
       return reply({ success: true, container: row });
     }
