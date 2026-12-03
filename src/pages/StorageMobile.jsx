@@ -3,6 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import StorageGate from "@/components/storageMobile/StorageGate";
 import StorageHomeActions from "@/components/storageMobile/StorageHomeActions";
 import RecentTotes from "@/components/storageMobile/RecentTotes";
+import UnassignedShortcut from "@/components/storageMobile/locations/UnassignedShortcut";
+import useLocationTree from "@/components/storageMobile/locations/useLocationTree";
 import ToteScanner from "@/components/storageMobile/ToteScanner";
 import PrintStickersDialog from "@/components/storageMobile/print/PrintStickersDialog";
 
@@ -10,6 +12,7 @@ import PrintStickersDialog from "@/components/storageMobile/print/PrintStickersD
 export default function StorageMobile() {
   const [scan, setScan] = useState(null); // null = closed, { act }
   const [params, setParams] = useSearchParams();
+  const { data: locations = [] } = useLocationTree();
   // ?print=new|reprint reopens the sticker dialog when returning from the print page.
   const [printing, setPrinting] = useState(() => params.get('print'));
   const closePrint = () => {
@@ -24,6 +27,7 @@ export default function StorageMobile() {
           <Link to="/partstracker?tab=locations" className="text-xs text-gray-400 underline-offset-2 hover:underline">Full Locations</Link>
         </div>
         <StorageHomeActions onScan={(act) => setScan({ act })} onPrint={() => setPrinting('new')} />
+        <UnassignedShortcut locations={locations} />
         <RecentTotes />
       </div>
       {scan && <ToteScanner act={scan.act} onClose={() => setScan(null)} />}

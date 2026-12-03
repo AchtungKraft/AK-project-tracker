@@ -46,7 +46,7 @@ export default function ProjectStoragePanel({ projectId, projectName }) {
   // Project storage locations
   const storageLocations = useMemo(() =>
     locations
-      .filter(l => l.project_id === projectId && l.is_project_storage)
+      .filter(l => l.project_id === projectId && l.is_project_storage && !l.removal_state)
       .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)),
     [locations, projectId]
   );

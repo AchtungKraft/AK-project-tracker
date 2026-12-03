@@ -17,7 +17,8 @@ Deno.serve(async (req) => {
       is_project_storage: true,
     });
 
-    const existingKeys = new Set(existing.filter(l => l.template_key).map(l => l.template_key));
+    // A removed slot never comes back; it no longer blocks creating a fresh one.
+    const existingKeys = new Set(existing.filter(l => l.template_key && !l.removal_state).map(l => l.template_key));
 
     const created = [];
     const skipped = [];

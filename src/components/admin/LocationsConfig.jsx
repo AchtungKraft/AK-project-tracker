@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import ImageGallery from "../parts/ImageGallery";
 import RemoveLocationPanel from "@/components/storageMobile/locations/removal/RemoveLocationPanel";
+import UnfinishedRemovalsBanner from "@/components/storageMobile/locations/removal/UnfinishedRemovalsBanner";
 import { getLocationTypeConfig, getLocationTypeOptions } from "../inventory/locationTypeConfig";
 
 export default function LocationsConfig() {
@@ -173,6 +174,8 @@ export default function LocationsConfig() {
   };
 
   const parentLocations = locations.filter(l => !l.parent_id);
+  // Parent choices: never a removed / inactive location.
+  const parentOptions = parentLocations.filter(l => l.active !== false && !l.removal_state);
   const childrenMap = {};
   locations.forEach(location => {
     if (location.parent_id) {
@@ -319,7 +322,7 @@ export default function LocationsConfig() {
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="none">No Parent (Top Level)</SelectItem>
-                            {parentLocations.filter(p => p.id !== location.id).map(p => (
+                            {parentOptions.filter(p => p.id !== location.id).map(p => (
                               <SelectItem key={p.id} value={p.id}>{p.location_area}</SelectItem>
                             ))}
                           </SelectContent>
@@ -387,7 +390,9 @@ export default function LocationsConfig() {
                         {location.short_code && (
                           <span className="text-[10px] font-mono text-gray-500">[{location.short_code}]</span>
                         )}
-                        {location.removal_state ? (
+                        {location.removal_state === 'removing' ? (
+                          <Badge variant="outline" className="text-xs border-amber-700 text-amber-400">Removal unfinished</Badge>
+                        ) : location.removal_state ? (
                           <Badge variant="outline" className="text-xs bg-gray-800 text-red-400">Removed</Badge>
                         ) : !location.active && (
                           <Badge variant="outline" className="text-xs bg-gray-800 text-gray-500">Inactive</Badge>
@@ -524,7 +529,7 @@ export default function LocationsConfig() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">None (Top Level)</SelectItem>
-                  {parentLocations.map(l => (
+                  {parentOptions.map(l => (
                     <SelectItem key={l.id} value={l.id}>{l.location_area}</SelectItem>
                   ))}
                 </SelectContent>
@@ -650,6 +655,7 @@ export default function LocationsConfig() {
         </form>
 
         <div>
+          <div className="mb-3"><UnfinishedRemovalsBanner locations={locations} onFinish={setRemovingId} /></div>
           <Label className="text-gray-400 text-xs mb-3 block">Existing Locations</Label>
           {isLoading ? (
             <div className="text-center py-8 text-gray-500">Loading...</div>
