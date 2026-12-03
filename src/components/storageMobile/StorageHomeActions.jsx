@@ -25,7 +25,7 @@ export default function StorageHomeActions({ onScan, onPrint }) {
       </button>
       <Link to="/storage/locations" className={`${tile} border-gray-700 bg-gray-900 text-white`}>
         <MapPin className="w-7 h-7 text-gray-300" />
-        <span className="text-base font-semibold leading-tight">Locations</span>
+        <span className="text-base font-semibold leading-tight">Manage Locations</span>
       </Link>
       <button onClick={onPrint} className={`${tile} border-gray-700 bg-gray-900 text-white`}>
         <Printer className="w-7 h-7 text-gray-300" />

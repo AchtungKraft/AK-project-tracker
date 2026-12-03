@@ -42,7 +42,7 @@ export default function MoveToteDialog({ tote, onClose, onMoved }) {
           {error.message}<button onClick={onClose} className="text-sm text-gray-300 underline">Close</button>
         </div>
       ) : picking ? (
-        <LocationBrowser locations={locations} title={`Move ${label}`} selectedId={dest?.loc.id}
+        <LocationBrowser allowCreate locations={locations} title={`Move ${label}`} selectedId={dest?.loc.id}
           excludeIds={new Set(tote.location_id ? [tote.location_id] : [])} excludedMessage="The tote is already at this location."
           onBack={dest ? () => setPicking(false) : onClose}
           onPick={(loc, path) => { setDest({ loc, path }); setPicking(false); }} />

@@ -6,16 +6,19 @@ import LocationScanButton from "./LocationScanButton";
 import { buildLocationIndex } from "@/lib/locationIndex";
 import { resolveStorageScan } from "@/lib/resolveStorageScan";
 import { getRecentPicks, rememberPick } from "@/lib/recentPicks";
+import LocationForm from "../locations/LocationForm";
+import AddLocationButton from "./AddLocationButton";
 
 /**
  * Searchable, scannable location picker over the existing Location hierarchy.
  * `isSelectable(l)` keeps each workflow's own eligibility rule; `excludeIds` (Set) hides e.g. the current spot.
  * onPick(location, fullPathText)
  */
-export default function LocationBrowser({ locations = [], isSelectable, excludeIds, excludedMessage, selectedId, onPick, onBack, title = 'Select location' }) {
+export default function LocationBrowser({ locations = [], isSelectable, excludeIds, excludedMessage, selectedId, onPick, onBack, title = 'Select location', allowCreate = false }) {
   const index = useMemo(() => buildLocationIndex(locations), [locations]);
   const [q, setQ] = useState('');
   const [scanError, setScanError] = useState('');
+  const [creating, setCreating] = useState(false);
   const can = (l) => !!l && l.active !== false && !excludeIds?.has(l.id) && (!isSelectable || isSelectable(l));
 
   const pick = (l) => { rememberPick('location', l.id); onPick(l, index.pathText(l.id)); };
@@ -31,6 +34,16 @@ export default function LocationBrowser({ locations = [], isSelectable, excludeI
     setScanError('');
     pick(l);
   };
+
+  // Create without leaving the workflow; the new location is selected but nothing is moved yet.
+  const onCreated = (l) => {
+    rememberPick('location', l.id);
+    const path = [l.parent_id ? index.pathText(l.parent_id) : null, l.location_area].filter(Boolean).join(' / ');
+    if (!isSelectable || isSelectable(l)) onPick(l, path);
+  };
+  if (creating) {
+    return <LocationForm embedded mode="create" locations={locations} onClose={() => setCreating(false)} onSaved={onCreated} />;
+  }
 
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
   let body;
@@ -52,7 +65,10 @@ export default function LocationBrowser({ locations = [], isSelectable, excludeI
 
   return (
     <PickerPanel title={title} query={q} onQuery={setQ} onBack={onBack} placeholder="Search name or path, e.g. upholstery drawers"
-      actions={<LocationScanButton onScan={onScan} error={scanError} onStart={() => setScanError('')} />}>
+      actions={<>
+        <LocationScanButton onScan={onScan} error={scanError} onStart={() => setScanError('')} />
+        {allowCreate && <AddLocationButton onClick={() => setCreating(true)} />}
+      </>}>
       {body}
     </PickerPanel>
   );

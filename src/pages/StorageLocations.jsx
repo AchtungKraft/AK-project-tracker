@@ -31,8 +31,8 @@ export default function StorageLocations() {
       <div className="mx-auto w-full max-w-xl space-y-3 pb-24">
         <div className="flex items-center gap-2">
           <Link to="/storage" aria-label="Back to Storage" className="h-11 w-11 -ml-2 flex items-center justify-center text-gray-300"><ArrowLeft className="w-5 h-5" /></Link>
-          <h1 className="flex-1 text-2xl font-bold text-white">Locations</h1>
-          {!selecting && <Button onClick={() => setCreating(true)} className="h-11 gap-1"><Plus className="w-4 h-4" /> New</Button>}
+          <h1 className="flex-1 text-2xl font-bold text-white">Manage Locations</h1>
+          {!selecting && <Button onClick={() => setCreating(true)} className="h-11 gap-1"><Plus className="w-4 h-4" /> New Location</Button>}
         </div>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500 pointer-events-none" />
@@ -61,7 +61,7 @@ export default function StorageLocations() {
           </Button>
         </div>
       )}
-      {creating && <LocationForm mode="create" locations={locations} onClose={() => setCreating(false)} onSaved={(l) => navigate(locationUrl(l.id))} />}
+      {creating && <LocationForm mode="create" locations={locations} onClose={() => setCreating(false)} onSaved={(l) => navigate(`${locationUrl(l.id)}&created=1`)} />}
     </StorageGate>
   );
 }

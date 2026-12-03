@@ -42,6 +42,7 @@ import MobileMoveWorkflow from "./mobile/MobileMoveWorkflow";
 import PutAwayWorkflow from "./putaway/PutAwayWorkflow";
 import ShopAssignLocation from "./ShopAssignLocation";
 import ResizableSidebar from "./locations/ResizableSidebar";
+import LocationManageBar from "./locations/LocationManageBar";
 import LocationForm from "@/components/storageMobile/locations/LocationForm";
 
 const STORAGE_KEY = 'achtung_inventory_locations_state';
@@ -791,6 +792,9 @@ export default function InventoryLocations({ onPartClick, urlLocationId }) {
         <div className="flex-1 flex overflow-hidden">
           {/* LEFT — Navigate (~18%) */}
           <ResizableSidebar>
+            <div className="flex flex-col h-full">
+            <LocationManageBar onNewLocation={() => setLocationForm({ mode: 'create' })} />
+            <div className="flex-1 min-h-0">
             <StorageNavigatePanel
               favorites={favorites} recents={recents} locations={locations}
               locationPartCounts={locationPartCounts} showEmptyLocations={showEmptyLocations}
@@ -804,6 +808,8 @@ export default function InventoryLocations({ onPartClick, urlLocationId }) {
               onOpenDocumentBox={openDocumentBoxPicker}
               onOpenPutAway={() => setPutAwayOpen(true)}
             />
+            </div>
+            </div>
           </ResizableSidebar>
 
           {/* CENTER + INSPECTOR share a workspace header */}

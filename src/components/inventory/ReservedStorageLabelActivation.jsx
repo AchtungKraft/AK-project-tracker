@@ -67,7 +67,7 @@ export default function ReservedStorageLabelActivation({ container, locations = 
   if (picking === 'client') return <ClientPickerPanel selectedId={client?.id} onPick={(c) => { setClient(c); setPicking(null); }} onBack={() => setPicking(null)} />;
   if (picking === 'location') {
     return (
-      <LocationBrowser locations={locations} isSelectable={selectable} selectedId={location?.id} title="Physical location"
+      <LocationBrowser allowCreate locations={locations} isSelectable={selectable} selectedId={location?.id} title="Physical location"
         onBack={() => setPicking(null)}
         onPick={(l, path) => { setLocation({ id: l.id, name: l.location_area, parent: path.split(' / ').slice(0, -1).join(' / ') }); setPicking(null); }} />
     );

@@ -8,6 +8,7 @@ import LocationTotesList from "@/components/storageMobile/locations/LocationTote
 import LocationForm from "@/components/storageMobile/locations/LocationForm";
 import ArchiveLocationPanel from "@/components/storageMobile/locations/ArchiveLocationPanel";
 import PutAwaySession from "@/components/storageMobile/locations/PutAwaySession";
+import LocationCreatedCard from "@/components/storageMobile/locations/LocationCreatedCard";
 import useLocationTree from "@/components/storageMobile/locations/useLocationTree";
 import useOpenLocationPrint from "@/components/storageMobile/locations/useOpenLocationPrint";
 import { storageLocations, locationUrl, locationLabelId } from "@/lib/storageLocationsApi";
@@ -21,8 +22,9 @@ function NotFoundMeta() {
   return null;
 }
 
-function Detail({ id }) {
+function Detail({ id, created }) {
   const navigate = useNavigate();
+  const onDone = () => navigate(locationUrl(id), { replace: true });
   const [open, setOpen] = useState(null); // edit | child | archive | putaway
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['storageLocationDetail', id],
@@ -58,6 +60,8 @@ function Detail({ id }) {
         <p className="text-xs text-gray-500 font-mono mt-1">{locationLabelId(loc)}{!loc.active && ' · Archived'}</p>
         {loc.description && <p className="text-sm text-gray-300 mt-2">{loc.description}</p>}
       </div>
+      {created && loc.active && <LocationCreatedCard name={loc.location_area} onPrint={() => openPrint([loc], all.length ? all : [loc])}
+        onAddChild={() => setOpen('child')} onPutAway={() => setOpen('putaway')} onDone={onDone} />}
       {loc.active && <LocationDetailActions onPutAway={() => setOpen('putaway')} onPrint={() => openPrint([loc], all.length ? all : [loc])}
         onEdit={() => setOpen('edit')} onAddChild={() => setOpen('child')} onArchive={() => setOpen('archive')} />}
       {children.length > 0 && (
@@ -78,7 +82,7 @@ function Detail({ id }) {
       </section>
       {(open === 'edit' || open === 'child') && (
         <LocationForm mode={open === 'edit' ? 'edit' : 'create'} location={loc} defaultParentId={open === 'child' ? loc.id : null}
-          locations={all} onClose={close} onSaved={(saved) => { if (open === 'child') navigate(locationUrl(saved.id)); }} />
+          locations={all} onClose={close} onSaved={(saved) => { if (open === 'child') navigate(`${locationUrl(saved.id)}&created=1`); }} />
       )}
       {open === 'archive' && <ArchiveLocationPanel location={loc} dependencies={dependencies} onClose={close} onArchived={() => navigate('/storage/locations')} />}
       {open === 'putaway' && <PutAwaySession location={loc} path={fullPath} onClose={close} />}
@@ -90,5 +94,5 @@ function Detail({ id }) {
 export default function StorageLocation() {
   const [params] = useSearchParams();
   const id = params.get('id') || '';
-  return <StorageGate><div className="mx-auto w-full max-w-xl pb-4"><Detail key={id} id={id} /></div></StorageGate>;
+  return <StorageGate><div className="mx-auto w-full max-w-xl pb-4"><Detail key={id} id={id} created={params.get('created') === '1'} /></div></StorageGate>;
 }
