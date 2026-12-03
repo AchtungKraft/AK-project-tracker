@@ -179,7 +179,7 @@ Deno.serve(async(req)=>{
       const [prior]=await db.entities.StorageContainer.filter({create_request_key:requestKey});
       if(prior) return reply({success:true,container:prior});
       const str=(v,max)=>typeof v==='string'&&v.trim()?v.trim().slice(0,max):undefined;
-      const ref=async(E,id)=>{ if(!str(id,40)) return undefined; const [r]=await db.entities[E].filter({id}); if(!r) throw fail(E+' not found',404); return r.id; };
+      const ref=async(E,id)=>{ if(!str(id,40)) return undefined; const [r]=await db.entities[E].filter({id}); if(!r) throw fail(E+' not found',404); if(E==='Location'&&r.active===false) throw fail('Location is no longer active',409); return r.id; };
       const color=/^#[0-9a-fA-F]{6}$/.test(input.color||'')?input.color:'#6366F1';
       const fields={name,container_type:type,color,status:'active',active:true,
         location_id:await ref('Location',input.location_id),home_location_id:await ref('Location',input.home_location_id),

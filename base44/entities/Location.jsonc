@@ -90,7 +90,7 @@
     "active": {
       "type": "boolean",
       "default": true,
-      "description": "Whether this location is active"
+      "description": "Whether this location is active. Removed and archived locations are inactive and rejected as destinations by the backend."
     },
     "sort_order": {
       "type": "number",
@@ -109,6 +109,50 @@
     "template_key": {
       "type": "string",
       "description": "Template key for idempotent project storage creation (e.g., main_shelf, engine_cart)"
+    },
+    "system_key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Marks a system-managed location required by app workflows (unassigned = canonical Unassigned destination, receiving = canonical Receiving dock). System locations cannot be removed, renamed or moved."
+    },
+    "removal_state": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "removing",
+        "removed",
+        null
+      ],
+      "enumColors": [
+        "yellow",
+        "red",
+        "gray"
+      ],
+      "description": "removing = removal in progress (location already locked against new assignments; retry resumes). removed = permanently out of use; its id and QR are never reused or silently reactivated."
+    },
+    "removal_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "LocationRemoval operation that removed this location"
+    },
+    "removed_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "removed_by": {
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [

@@ -54,6 +54,7 @@ async function processMutation(base44, user, payload, startTime) {
 
     if (mutation_type==='receive') {
       if(!to_location_id) throw {status:400,error:'to_location_id required',code:'LOCATION_REQUIRED'};
+      { const [toLoc]=await base44.asServiceRole.entities.Location.filter({id:to_location_id}); if(!toLoc||toLoc.active===false) throw {status:409,error:'Destination location is not active',code:'LOCATION_INACTIVE'}; }
       const inv=await base44.asServiceRole.entities.InventoryItem.create({part_id,location_id:to_location_id,quantity_on_hand:qty,quantity_reserved:0,purchase_cost:unit_cost||part.default_cost||0,purchase_order_id:order_id||null,received_date:now.split('T')[0],lot_number:lot_number||null,notes:notes||null,source_type:source_type||'manual_entry',requires_inspection:requires_inspection||false});
       result.mutation_record_id=inv.id;result.updated_inventory_balance=qty;mLog.inventory_item_id=inv.id;mLog.qty_before=0;mLog.qty_after=qty;
       if(line_item_id){const [li]=await base44.asServiceRole.entities.PartPurchaseLineItem.filter({id:line_item_id});if(li){const nr=(li.qty_received||0)+qty;await base44.asServiceRole.entities.PartPurchaseLineItem.update(line_item_id,{qty_received:nr,status:nr>=(li.qty_ordered||0)?'Received':'Partial'});}}
@@ -63,6 +64,7 @@ async function processMutation(base44, user, payload, startTime) {
     else if (mutation_type==='move') {
       if(!from_location_id) throw {status:400,error:'from_location_id required',code:'LOCATION_REQUIRED'};
       if(!to_location_id) throw {status:400,error:'to_location_id required',code:'LOCATION_REQUIRED'};
+      { const [toLoc]=await base44.asServiceRole.entities.Location.filter({id:to_location_id}); if(!toLoc||toLoc.active===false) throw {status:409,error:'Destination location is not active',code:'LOCATION_INACTIVE'}; }
       if(from_location_id===to_location_id) throw {status:400,error:'Same location',code:'SAME_LOCATION'};
       let [si]=await base44.asServiceRole.entities.InventoryItem.filter({part_id,location_id:from_location_id});
       if(!si&&inventory_item_id){const [s]=await base44.asServiceRole.entities.InventoryItem.filter({id:inventory_item_id});si=s;}

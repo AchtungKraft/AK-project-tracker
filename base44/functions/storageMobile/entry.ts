@@ -42,9 +42,10 @@ async function summarize(db, containers, withCounts = false) {
     ids('client_account_id').length ? db.entities.ClientAccount.filter({ id: { $in: ids('client_account_id') } }) : [],
   ]);
   const locById = new Map(locations.map((l) => [l.id, l]));
+  const nameOf = (l) => (l.system_key === 'unassigned' || l.location_area === 'UNASSIGNED_SYSTEM' ? 'Unassigned' : l.location_area);
   const pathOf = (id) => {
     const out = []; const seen = new Set();
-    while (id && !seen.has(id) && out.length < 10) { seen.add(id); const l = locById.get(id); if (!l) break; out.unshift(l.short_code || l.location_area); id = l.parent_id; }
+    while (id && !seen.has(id) && out.length < 10) { seen.add(id); const l = locById.get(id); if (!l) break; out.unshift(l.short_code || nameOf(l)); id = l.parent_id; }
     return out;
   };
   const pName = new Map(projects.map((p) => [p.id, p.name]));
@@ -58,7 +59,7 @@ async function summarize(db, containers, withCounts = false) {
       id: c.id, name: c.name, short_code: c.short_code || null, container_type: c.container_type, color: c.color || null,
       qr_code_value: c.qr_code_value || null, storage_category_id: c.storage_category_id || null,
       photo: c.photo || null, location_id: c.location_id || null, home_location_id: c.home_location_id || null,
-      location_path: pathOf(c.location_id), location_name: locById.get(c.location_id)?.location_area || null,
+      location_path: pathOf(c.location_id), location_name: locById.get(c.location_id) ? nameOf(locById.get(c.location_id)) : null,
       project_id: c.project_id || null, project_name: pName.get(c.project_id) || null,
       client_account_id: clientId, client_name: cName.get(clientId) || null,
       // Raw tote ownership (client_account_id above falls back to the project's client for display).
@@ -99,6 +100,7 @@ async function resolveCode(db, raw) {
   const [loc] = p.type === 'LOCATION'
     ? await db.entities.Location.filter({ id: p.id })
     : await db.entities.Location.filter({ template_key: p.template_key, project_id: p.project_id });
+  if (loc?.removal_state) return { error: 'This location has been removed.', status: 410, removed: true };
   if (!loc || loc.active === false) return { error: 'Storage location not found or inactive', status: 404 };
   return { kind: 'location', location_id: loc.id, location_name: loc.location_area };
 }
@@ -253,7 +255,7 @@ Deno.serve(async (req) => {
     if (action === 'locations') {
       const rows = await db.entities.Location.list('sort_order', 2000);
       return reply({ success: true, locations: rows.filter((l) => l.active !== false).map((l) => ({
-        id: l.id, location_area: l.location_area, short_code: l.short_code, parent_id: l.parent_id, location_type: l.location_type,
+        id: l.id, location_area: l.system_key === 'unassigned' || l.location_area === 'UNASSIGNED_SYSTEM' ? 'Unassigned' : l.location_area, short_code: l.short_code, parent_id: l.parent_id, location_type: l.location_type,
         color: l.color, project_id: l.project_id, template_key: l.template_key, qr_code_value: l.qr_code_value, active: l.active,
       })) });
     }

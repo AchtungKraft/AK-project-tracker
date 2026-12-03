@@ -1,0 +1,142 @@
+{
+  "name": "LocationRemoval",
+  "type": "object",
+  "properties": {
+    "location_id": {
+      "type": "string",
+      "description": "Location the user chose to remove"
+    },
+    "location_path": {
+      "type": "string",
+      "description": "Full path at the time of removal"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "this_only",
+        "with_descendants"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "description": "this_only = immediate sublocations move up to the removed location's parent; with_descendants = whole hierarchy removed"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "in_progress",
+        "completed"
+      ],
+      "enumColors": [
+        "yellow",
+        "green"
+      ],
+      "default": "in_progress",
+      "description": "in_progress = interrupted or running; retrying the removal resumes it without repeating completed moves"
+    },
+    "removed_location_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "destination_location_id": {
+      "type": "string",
+      "description": "Canonical Unassigned location used"
+    },
+    "reparented": {
+      "type": "array",
+      "description": "Sublocations kept and moved up: {id, from_parent_id, to_parent_id}",
+      "items": {
+        "type": "object"
+      }
+    },
+    "moved_containers": {
+      "type": "array",
+      "description": "{id, from_location_id, transfer_id}",
+      "items": {
+        "type": "object"
+      }
+    },
+    "moved_inventory_items": {
+      "type": "array",
+      "description": "Loose stock records reassigned whole: {id, from_location_id, part_id, quantity_on_hand, quantity_reserved}",
+      "items": {
+        "type": "object"
+      }
+    },
+    "moved_stored_property": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "moved_material_instances": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "cleared_home_containers": {
+      "type": "array",
+      "description": "Totes whose optional home location pointed at a removed location",
+      "items": {
+        "type": "object"
+      }
+    },
+    "counts": {
+      "type": "object"
+    },
+    "requested_by": {
+      "type": "string"
+    },
+    "requested_by_name": {
+      "type": "string"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "completed_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "last_error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "location_id",
+    "mode",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "location_removal_service_only"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "location_removal_service_only"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "location_removal_service_only"
+      }
+    }
+  }
+}

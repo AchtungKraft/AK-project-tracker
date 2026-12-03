@@ -85,6 +85,7 @@ Deno.serve(async (req) => {
       // Validate destination
       const [destLocation] = await base44.asServiceRole.entities.Location.filter({ id: destination_location_id });
       if (!destLocation) return Response.json({ error: 'Destination location not found' }, { status: 404 });
+      if (destLocation.active === false) return Response.json({ error: 'Destination location is no longer active' }, { status: 409 });
 
       // Execute: update container location
       await base44.asServiceRole.entities.StorageContainer.update(container_id, {
@@ -218,6 +219,7 @@ Deno.serve(async (req) => {
 
     const [destLocation] = await base44.asServiceRole.entities.Location.filter({ id: destLocationId });
     if (!destLocation) return Response.json({ error: 'Destination location not found' }, { status: 404 });
+    if (destLocation.active === false) return Response.json({ error: 'Destination location is no longer active' }, { status: 409 });
 
     // Validate each line
     for (let i = 0; i < lines.length; i++) {

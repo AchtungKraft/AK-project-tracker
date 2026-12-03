@@ -20,8 +20,12 @@ const live = (c) => c && c.active !== false && c.status !== 'archived';
 const text = (v, max) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, max) : '');
 const lower = (s) => String(s || '').trim().toLowerCase();
 
+// The canonical Unassigned record keeps its legacy system name; staff see "Unassigned".
+const shown = (l) => (l.system_key === 'unassigned' || l.location_area === 'UNASSIGNED_SYSTEM' ? 'Unassigned' : l.location_area);
+const isSystem = (l) => !!l.system_key || l.location_area === 'UNASSIGNED_SYSTEM';
 const view = (l, toteCount) => ({
-  id: l.id, location_area: l.location_area, short_code: l.short_code || null, parent_id: l.parent_id || null,
+  id: l.id, location_area: shown(l), system_key: l.system_key || (l.location_area === 'UNASSIGNED_SYSTEM' ? 'unassigned' : null),
+  removal_state: l.removal_state || null, removed_at: l.removed_at || null, removed_by: l.removed_by || null, short_code: l.short_code || null, parent_id: l.parent_id || null,
   location_type: l.location_type || null, description: l.description || '', color: l.color || null,
   project_id: l.project_id || null, is_project_storage: !!l.is_project_storage, template_key: l.template_key || null,
   qr_code_value: l.qr_code_value || null, active: l.active !== false, sort_order: l.sort_order || 0,
@@ -78,6 +82,7 @@ function checkParent(byId, parentId, selfId) {
   if (!HEX.test(String(parentId))) return 'Invalid parent location';
   const p = byId.get(parentId);
   if (!p) return 'Parent location not found';
+  if (p.removal_state) return 'Parent location has been removed';
   if (p.active === false) return 'Parent location is archived';
   if (selfId && (parentId === selfId || makesLoop(byId, selfId, parentId))) return 'A location cannot be placed inside itself or one of its own sublocations';
   return null;
@@ -150,6 +155,8 @@ Deno.serve(async (req) => {
       const { all, byId } = await loadAll(db);
       const loc = byId.get(id);
       if (!loc) return reply({ error: 'Location not found' }, 404);
+      if (isSystem(loc) && ('location_area' in body || 'parent_id' in body)) return reply({ error: 'System locations cannot be renamed or moved' }, 409);
+      if (loc.removal_state) return reply({ error: 'This location has been removed' }, 409);
       const patch = {};
       const parentId = 'parent_id' in body ? (body.parent_id ? String(body.parent_id) : null) : (loc.parent_id || null);
       if ('parent_id' in body) {
@@ -173,6 +180,7 @@ Deno.serve(async (req) => {
     if (action === 'archive') {
       const [loc] = await db.entities.Location.filter({ id });
       if (!loc) return reply({ error: 'Location not found' }, 404);
+      if (isSystem(loc)) return reply({ error: 'System locations cannot be archived or removed' }, 409);
       const deps = await dependencies(db, id);
       if (Object.values(deps).some((n) => n > 0)) {
         return reply({ error: 'This location is still in use. Move what is stored here first.', dependencies: deps }, 409);
@@ -184,6 +192,7 @@ Deno.serve(async (req) => {
     if (action === 'restore') {
       const [loc] = await db.entities.Location.filter({ id });
       if (!loc) return reply({ error: 'Location not found' }, 404);
+      if (loc.removal_state) return reply({ error: 'Removed locations are not reactivated. Create a new location instead.' }, 409);
       const updated = await db.entities.Location.update(id, { active: true });
       return reply({ success: true, location: view(updated) });
     }
