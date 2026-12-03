@@ -111,6 +111,12 @@ export const AuthProvider = ({ children }) => {
           type: 'auth_required',
           message: 'Authentication required'
         });
+      } else {
+        // Network/server hiccup: keep the saved sign-in and let the user retry instead of re-login.
+        setAuthError({
+          type: 'auth_check_failed',
+          message: error.message || 'Could not confirm your sign-in'
+        });
       }
     }
   };

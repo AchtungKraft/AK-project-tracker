@@ -103,7 +103,7 @@ export default function Dashboard() {
   }, [clearFilterState, selectView]);
 
   // PHASE 1: Apply extended caching to prevent refetch storms
-  const { data: projects = [], isLoading: projectsLoading } = useQuery({
+  const { data: projects = [], isLoading: projectsLoading, isError: projectsError, refetch: refetchProjects } = useQuery({
     queryKey: ['projects'],
     queryFn: () => base44.entities.Project.list('-created_date'),
     ...operationalDataConfig,
@@ -515,6 +515,12 @@ export default function Dashboard() {
             {Array(6).fill(0).map((_, i) => (
               <Skeleton key={i} className="h-48 md:h-96 bg-gray-800" />
             ))}
+          </div>
+        ) : projectsError ? (
+          <div className="bg-black/40 backdrop-blur-xl border border-red-900/30 rounded-lg p-8 text-center">
+            <p className="text-red-400 text-lg">Projects couldn't be loaded</p>
+            <p className="text-gray-500 mt-2">This is a loading error, not an empty list.</p>
+            <Button variant="outline" className="mt-4" onClick={() => refetchProjects()}>Try again</Button>
           </div>
         ) : filteredProjects.length === 0 ? (
           <div className="bg-black/40 backdrop-blur-xl border border-red-900/30 rounded-lg p-8 text-center">

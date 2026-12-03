@@ -13,6 +13,7 @@ import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import LoginRedirect from '@/components/auth/LoginRedirect';
+import AuthCheckFailed from '@/components/auth/AuthCheckFailed';
 import PurchaseOrders from './pages/PurchaseOrders';
 import ProjectPrintView from './pages/ProjectPrintView';
 import PersonPrintView from './pages/PersonPrintView';
@@ -66,6 +67,8 @@ const AuthenticatedApp = () => {
     } else if (authError.type === 'auth_required') {
       // Redirect to login, but stop after repeated bounces and offer a clean sign-in instead
       return <LoginRedirect />;
+    } else if (authError.type === 'auth_check_failed' && !isPublicClientPath(location.pathname)) {
+      return <AuthCheckFailed />;
     }
   }
 

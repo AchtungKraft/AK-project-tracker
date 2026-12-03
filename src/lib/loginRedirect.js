@@ -23,7 +23,6 @@ export function safeRedirectToLogin(nextUrl = window.location.href) {
   const tries = read();
   if (tries.length >= MAX_TRIES) return false;
   sessionStorage.setItem(KEY, JSON.stringify([...tries, Date.now()]));
-  clearStoredToken();
   base44.auth.redirectToLogin(nextUrl);
   return true;
 }
