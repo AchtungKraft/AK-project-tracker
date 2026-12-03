@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocalPreference } from "@/components/inventory/photos/useLocalPreference";
 import TotePhotoSection from "@/components/inventory/photos/TotePhotoSection";
 import ToteModeTabs from "./contents/ToteModeTabs";
@@ -18,6 +18,10 @@ export default function ToteContentsSection({ tote, routing = 'url', detail = 's
   const { itemId, seed, action, openItem, closeItem } = useItemDetailRoute(routing);
 
   const changeMode = (m) => { setMode(m); setVisited((v) => new Set(v).add(m)); };
+  // ?view=photos (e.g. a photo-text search hit on an unsorted photo) opens Photos mode.
+  useEffect(() => {
+    if (routing === 'url' && new URLSearchParams(window.location.search).get('view') === 'photos') changeMode('photos');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <section className="space-y-2" aria-label="Tote contents">

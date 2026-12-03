@@ -103,6 +103,32 @@ async function resolveCode(db, raw) {
   return { kind: 'location', location_id: loc.id, location_name: loc.location_area };
 }
 
+const normText = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** Photos whose recognized or corrected text contains the query (normalized). */
+async function searchPhotoText(db, q) {
+  const n = normText(q);
+  if (n.length < 3) return [];
+  const photos = await db.entities.StoredPropertyPhoto.filter({ archived: false, ocr_search: { $regex: n } }, '-ocr_processed_at', 60);
+  const active = photos.filter((p) => p.archived !== true);
+  const itemIds = [...new Set(active.map((p) => p.stored_property_id).filter(Boolean))];
+  const items = itemIds.length ? await db.entities.StoredProperty.filter({ id: { $in: itemIds } }) : [];
+  const itemById = new Map(items.map((i) => [i.id, i]));
+  return active.map((p) => {
+    const item = p.stored_property_id ? itemById.get(p.stored_property_id) : null;
+    if (p.stored_property_id && (!item || item.status !== 'in_storage')) return null;
+    const ids = Array.isArray(p.ocr_identifiers) ? p.ocr_identifiers : [];
+    const hit = ids.find((i) => String(i.normalized || '').includes(n));
+    const lines = String(p.ocr_corrected_text || p.ocr_text || '').split('\n');
+    const line = lines.find((l) => normText(l).includes(n)) || lines[0] || '';
+    return {
+      container_id: item?.container_id || p.container_id, photo_id: p.id,
+      item_id: item?.id || null, item_name: item?.name || null,
+      snippet: (hit?.value || line).trim().slice(0, 80), thumbnail_uri: p.thumbnail_uri || null,
+    };
+  }).filter(Boolean);
+}
+
 async function search(db, q, page) {
   const rx = { $regex: escRx(q), $options: 'i' };
   const [direct, clients, projects, locations, contents, parts] = await Promise.all([
@@ -151,6 +177,13 @@ async function search(db, q, page) {
   contents.forEach((i) => add(i.container_id, 40, `Contents: ${i.name}`));
   partContents.forEach((i) => { const p = partById.get(i.catalog_part_id); add(i.container_id, 50, `Part: ${p?.vendor_part_number ? p.vendor_part_number + ' · ' : ''}${p?.part_name || ''}`); });
 
+  // Recognized photo text: matched on the server-built index, so "964 613 202 00", "964-613-202-00"
+  // and "96461320200" all find the same marking. Archived photos are excluded.
+  const textHits = await searchPhotoText(db, q);
+  textHits.forEach((h) => add(h.container_id, 70, `Photo text: ${h.snippet}`));
+  const photoMatch = new Map();
+  textHits.forEach((h) => { if (!photoMatch.has(h.container_id)) photoMatch.set(h.container_id, h); });
+
   const known = new Map([...direct, ...related].map((c) => [c.id, c]));
   const missing = [...hits.keys()].filter((id) => !known.has(id));
   if (missing.length) (await db.entities.StorageContainer.filter({ id: { $in: missing } })).forEach((c) => known.set(c.id, c));
@@ -158,7 +191,12 @@ async function search(db, q, page) {
     .sort((a, b) => b[1].score - a[1].score || String(known.get(a[0]).name).localeCompare(String(known.get(b[0]).name)));
   const slice = ranked.slice(page * PAGE, page * PAGE + PAGE);
   const rows = await summarize(db, slice.map(([id]) => known.get(id)));
-  return { results: rows.map((r, i) => ({ ...r, matches: slice[i][1].reasons })), total: ranked.length, page, has_more: (page + 1) * PAGE < ranked.length };
+  // Matching photo previews: only this page's matches are signed (short-lived private links).
+  const matches = slice.map(([id]) => photoMatch.get(id) || null);
+  const thumbs = await Promise.all(matches.map((m) => (m?.thumbnail_uri
+    ? db.integrations.Core.CreateFileSignedUrl({ file_uri: m.thumbnail_uri, expires_in: 3600 }).then((s) => s.signed_url).catch(() => null) : null)));
+  const photoOut = matches.map((m, i) => (m ? { photo_id: m.photo_id, item_id: m.item_id, item_name: m.item_name, snippet: m.snippet, thumb_url: thumbs[i] } : null));
+  return { results: rows.map((r, i) => ({ ...r, matches: slice[i][1].reasons, photo_match: photoOut[i] })), total: ranked.length, page, has_more: (page + 1) * PAGE < ranked.length };
 }
 
 Deno.serve(async (req) => {

@@ -2,6 +2,7 @@ import { memo } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import PhotoThumb from "./PhotoThumb";
+import OcrStatusBadge from "./ocr/OcrStatusBadge";
 import { groupColor, photoDate, photoStatus } from "./photoStatus";
 
 /** Compact list row; stacks cleanly on phones, no table. */
@@ -32,6 +33,7 @@ function PhotoListRow({ photo, index, selecting, selected, onOpen, onToggle, onB
         {photo.part_name && <span className="block text-xs text-blue-300 truncate">{photo.part_name}</span>}
         {details && <span className="block text-xs text-gray-500 truncate">{details}</span>}
       </span>
+      <OcrStatusBadge status={photo.ocr_status} className="shrink-0" />
       <span className={cn("shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium", status.chip)}>{status.label}</span>
     </button>
   );

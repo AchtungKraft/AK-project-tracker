@@ -9,6 +9,9 @@ import { selectionInfo } from "./organize/selectionInfo";
 import SelectionToolbar from "@/components/storageMobile/actions/SelectionToolbar";
 import SelectionDialogs from "@/components/storageMobile/actions/SelectionDialogs";
 import { selectionActions } from "@/components/storageMobile/actions/storageActions";
+import { EXTRACT_ACTION, useExtractText } from "./ocr/useExtractText";
+import { useOcrPolling } from "./ocr/useOcrPolling";
+import { ocrBusy } from "@/lib/photoOcrApi";
 
 const FILTER_LABEL = { all: 'all photos', unsorted: 'unsorted photos', identified: 'identified photos' };
 const seedFromPhoto = (p) => ({ name: p.group_name, photo_count: p.group_size, identified: p.identified, part_name: p.part_name, inventory_linked: p.inventory_linked, quantity: p.group_quantity });
@@ -26,7 +29,11 @@ export default function TotePhotoSection({ container, onOpenItem }) {
   const selectedPhotos = useMemo(() => photos.filter((p) => selected.has(p.id)), [photos, selected]);
   const info = useMemo(() => selectionInfo(selectedPhotos), [selectedPhotos]);
   const mobile = !!onOpenItem;
-  const actions = useMemo(() => selectionActions(info, { photoLevel: true, canOpen: mobile, canMove: mobile }), [info, mobile]);
+  const actions = useMemo(() => {
+    const list = selectionActions(info, { photoLevel: true, canOpen: mobile, canMove: mobile });
+    return list.length ? [...list, EXTRACT_ACTION] : list;
+  }, [info, mobile]);
+  useOcrPolling(photos.some((p) => ocrBusy(p.ocr_status)));
 
   const toggle = useCallback((id) => setSelected((s) => {
     const n = new Set(s);
@@ -35,7 +42,9 @@ export default function TotePhotoSection({ container, onOpenItem }) {
   }), []);
   const changeFilter = (f) => { setFilter(f); setSelected(new Set()); setViewerIndex(null); };
   const endSelect = useCallback(() => { setSelecting(false); setSelected(new Set()); setDialog(null); }, []);
+  const extract = useExtractText(endSelect);
   const onAction = (key) => {
+    if (key === 'ocr') return extract.mutate(selectedPhotos.map((p) => p.id));
     if (key === 'view') return setViewerIndex(photos.indexOf(selectedPhotos[0]));
     if (key === 'open' || key === 'capture') {
       const p = selectedPhotos[0];

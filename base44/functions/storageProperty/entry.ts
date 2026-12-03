@@ -66,6 +66,7 @@ function formatPhoto(p, t, partName, thumb) {
   return {
     id: p.id, group_id: g?.id || null, group_name: g?.name || null,
     group_quantity: g?.quantity_known ? g.quantity : null, group_description: g?.description || null,
+    group_notes: g?.notes || null, tote_id: g?.container_id || p.container_id,
     identified: !!g?.catalog_part_id, part_name: g?.catalog_part_id ? partName.get(g.catalog_part_id) || null : null,
     inventory_linked: !!g?.converted_inventory_item_id,
     group_index: idx, group_size: size, caption: p.caption || null,

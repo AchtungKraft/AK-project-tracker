@@ -35,6 +35,8 @@ export async function uploadCaptureFiles({ item, cache }) {
 const filePayload = (item, files) => ({
   capture_key: item.key, file_uri: files.uri, thumbnail_uri: files.thumbUri || undefined,
   original_file_name: item.file.name, original_mime_type: item.file.type, original_size_bytes: item.file.size,
+  // Flagged photos are read for text on the server after they are saved; it never blocks the save.
+  ocr_requested: item.ocr === true,
 });
 
 /** Quick Photos: saves one photo straight to the tote as an unsorted photo. */

@@ -1,9 +1,12 @@
 import { itemActions } from "../actions/storageActions";
 import ActionButtons from "../actions/ActionButtons";
+import { EXTRACT_ACTION } from "@/components/inventory/photos/ocr/useExtractText";
 
 /** Item actions from the shared definitions, so they match every other entry point. */
 export default function EntryDetailActions({ item, onAction }) {
-  const actions = itemActions({ size: item.photo_count, identified: item.identified, tracked: item.inventory_linked });
+  // Extract Text opens photo selection: only the photos staff pick are read, never the whole item.
+  const actions = [...itemActions({ size: item.photo_count, identified: item.identified, tracked: item.inventory_linked }),
+    ...(item.photo_count ? [EXTRACT_ACTION] : [])];
   return (
     <div className="space-y-1.5">
       <ActionButtons actions={actions} onAction={onAction} size="lg" />

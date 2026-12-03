@@ -26,7 +26,8 @@ export default function PartsExplorerLayout({ onPartClick }) {
   const [selectedCategoryId, setSelectedCategoryId] = useState(null);
   const [expandedCategories, setExpandedCategories] = useState({});
   const [showLeftPane, setShowLeftPane] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
+  // ?q= prefills the search (e.g. "Search Parts" from a photo's recognized text).
+  const [searchTerm, setSearchTerm] = useState(() => new URLSearchParams(window.location.search).get('q') || '');
   const [viewMode, setViewMode] = useState('list'); // Default to list view
   const [showGrouping, setShowGrouping] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);

@@ -19,7 +19,7 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
  */
 export default function QuickCaptureDialog({ container, onClose, target }) {
   const qc = useQueryClient();
-  const { items, saving, unsaved, addFiles, remove, saveAll, saveItem } = useQuickCapture(container.id);
+  const { items, saving, unsaved, ocrCount, addFiles, remove, toggleOcr, saveAll, saveItem } = useQuickCapture(container.id);
   const [pref, setPref] = useLocalPreference('ak_capture_mode', 'quick', ['quick', 'item']);
   const mode = target ? 'existing' : pref;
   const [name, setName] = useState('');
@@ -90,7 +90,7 @@ export default function QuickCaptureDialog({ container, onClose, target }) {
         )}
         <CaptureSourceButtons onFiles={addFiles} disabled={saving}
           takeLabel={mode === 'item' && items.length ? 'Take Another Photo' : 'Take Photo'} />
-        <CaptureQueue items={items} saving={saving} onRemove={remove}
+        <CaptureQueue items={items} saving={saving} onRemove={remove} onToggleOcr={toggleOcr} ocrCount={ocrCount}
           emptyText={mode === 'item' ? 'Take one or more photos of this item.' : 'No photos yet. Take a photo or add from the library.'} />
         <CaptureFooter mode={mode} saving={saving} unsaved={unsaved} failed={failed} onSave={run} onCancel={cancel} sessionCount={sessionItems} />
       </DialogContent>

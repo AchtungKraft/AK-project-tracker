@@ -65,9 +65,7 @@ async function process(db, photoId) {
     { id: photo.id, ocr_status: 'pending' },
     { $set: { ocr_status: 'processing', ocr_started_at: new Date().toISOString(), ocr_attempts: (Number(photo.ocr_attempts) || 0) + 1 } },
   );
-  console.log('ocr claim', JSON.stringify(claim));
-  const claimed = claim?.modified_count ?? claim?.modifiedCount ?? claim?.updated ?? claim?.count;
-  if (claimed === 0) return { skipped: true };
+  if (!claim?.updated) return { skipped: true };
 
   const heic = /hei[cf]/i.test(photo.original_mime_type || '') || /\.(heic|heif)$/i.test(photo.original_file_name || '');
   const source = heic ? photo.thumbnail_uri : photo.file_uri;

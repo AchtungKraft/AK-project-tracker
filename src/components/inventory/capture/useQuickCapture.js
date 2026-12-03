@@ -50,6 +50,11 @@ export function useQuickCapture(containerId) {
     });
   }, []);
 
+  /** Flags (or unflags) one queued photo for text recognition. */
+  const toggleOcr = useCallback((key) => {
+    setItems(list => list.map(i => (i.key === key && UNSAVED.includes(i.status) ? { ...i, ocr: !i.ocr } : i)));
+  }, []);
+
   const clearSaved = () => setItems(list => list.filter(i => {
     if (i.status !== 'saved') return true;
     URL.revokeObjectURL(i.preview); caches.current.delete(i.key); return false;
@@ -117,5 +122,6 @@ export function useQuickCapture(containerId) {
   }), [containerId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const unsaved = items.filter(i => i.status !== 'saved').length;
-  return { items, saving, unsaved, addFiles, remove, saveAll, saveItem };
+  const ocrCount = items.filter(i => i.ocr && i.status !== 'saved').length;
+  return { items, saving, unsaved, ocrCount, addFiles, remove, toggleOcr, saveAll, saveItem };
 }

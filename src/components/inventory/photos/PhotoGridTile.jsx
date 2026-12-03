@@ -2,6 +2,7 @@ import { memo } from "react";
 import { BadgeCheck, Check, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 import PhotoThumb from "./PhotoThumb";
+import OcrStatusBadge from "./ocr/OcrStatusBadge";
 import { groupColor, photoStatus } from "./photoStatus";
 
 /** Square image tile: image first, status as small markers only. */
@@ -30,6 +31,7 @@ function PhotoGridTile({ photo, index, selecting, selected, onOpen, onToggle, on
       ) : (
         <span className={cn("absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full ring-2 ring-black/60", status.dot)} title={status.label} />
       )}
+      <OcrStatusBadge status={photo.ocr_status} className={cn("absolute left-1", grouped ? "top-6" : "top-1")} />
       {selected && <span className="absolute inset-0 bg-red-600/15 pointer-events-none" />}
       {photo.group_name && (
         <span className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/85 to-transparent px-1.5 pt-3 pb-1 text-[10px] leading-tight text-white">

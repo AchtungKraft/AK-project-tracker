@@ -13,8 +13,12 @@ import { entryAsPhoto, plural } from "../contents/contentLabels";
 import EntryDetailInfo from "./EntryDetailInfo";
 import EntryDetailActions from "./EntryDetailActions";
 import EntryPhotoGrid from "./EntryPhotoGrid";
+import ItemRecognizedText from "./ItemRecognizedText";
+import { EXTRACT_ACTION, useExtractText } from "@/components/inventory/photos/ocr/useExtractText";
+import { useOcrPolling } from "@/components/inventory/photos/ocr/useOcrPolling";
+import { ocrBusy } from "@/lib/photoOcrApi";
 
-const SEPARATE = [{ key: 'separate', label: 'Separate Photos', primary: true }];
+const SELECT_ACTIONS = [{ key: 'separate', label: 'Separate Photos', primary: true }, EXTRACT_ACTION];
 
 /** One physical item: its photos, facts and actions. Built from live data, so it is always current. */
 export default function EntryDetailSheet({ tote, itemId, seed, initialAction, onClose, variant = 'screen' }) {
@@ -53,7 +57,10 @@ export default function EntryDetailSheet({ tote, itemId, seed, initialAction, on
   const toggle = useCallback((id) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; }), []);
   const endSelect = useCallback(() => { setSelecting(false); setSelected(new Set()); setDialog(null); }, []);
   const organizeTarget = dialog === 'separate' ? query.photos.filter((p) => selected.has(p.id)) : (query.photos.length ? query.photos : [entryAsPhoto(item)]);
-  const onAction = (key) => (key === 'separate' ? setSelecting(true) : setDialog(key));
+  const onAction = (key) => (key === 'separate' || key === 'ocr' ? setSelecting(true) : setDialog(key));
+  const extract = useExtractText(endSelect);
+  const onSelectAction = (key) => (key === 'ocr' ? extract.mutate([...selected]) : setDialog('separate'));
+  useOcrPolling(query.photos.some((p) => ocrBusy(p.ocr_status)));
 
   // Mobile: dedicated full-screen item screen. Desktop: side drawer over the tote, which stays mounted
   // underneath so closing returns to the same mode, filter and scroll position.
@@ -82,10 +89,11 @@ export default function EntryDetailSheet({ tote, itemId, seed, initialAction, on
         <EntryPhotoGrid query={query} selecting={selecting} selected={selected} onOpen={setViewer} onToggle={toggle} />
         {selecting && (
           <SelectionToolbar placement="sheet" count={selected.size} loaded={query.photos.length} total={query.photos.length}
-            scopeLabel="this item's photos" onCancel={endSelect} actions={SEPARATE} onAction={() => setDialog('separate')}
-            hint="Tap the photos to separate from this item." />
+            scopeLabel="this item's photos" onCancel={endSelect} actions={SELECT_ACTIONS} onAction={onSelectAction}
+            hint="Tap photos to separate them or extract their text." />
         )}
         <EntryDetailInfo entry={entry} item={item} tote={tote} />
+        <ItemRecognizedText photos={query.photos} onOpen={setViewer} />
         {!selecting && <EntryDetailActions item={item} onAction={onAction} />}
       </div>
       {viewer != null && <PhotoViewer photos={query.photos} index={viewer} total={query.photos.length} hasMore={false} loadMore={() => {}} onIndex={setViewer} onClose={() => setViewer(null)} />}
