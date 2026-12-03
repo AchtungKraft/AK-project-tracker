@@ -1,14 +1,14 @@
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Package, ChevronRight, ChevronDown, Printer, Star, Plus, ArrowRightLeft } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { getLocationTypeConfig } from "./locationTypeConfig";
+import { Package, ChevronRight, ChevronDown } from "lucide-react";
+import { getLocationTypeConfig, buildLocationPathString } from "./locationTypeConfig";
+import LocationHeaderStats from "./locations/LocationHeaderStats";
+import LocationHeaderActions from "./locations/LocationHeaderActions";
+import LocationContainersSection from "./locations/LocationContainersSection";
 import LocationBreadcrumb from "./LocationBreadcrumb";
 import { shopStorageName } from "./shopStorageNames";
 import ImageGallery from "../parts/ImageGallery";
 import LocationActivitySummary from "./LocationActivitySummary";
-import ContainerCard from "./ContainerCard";
 
 export default function LocationDetailPanel({
   locationId,
@@ -26,6 +26,8 @@ export default function LocationDetailPanel({
   onMoveContainer,
   onCreateContainer,
   onMoveFromLocation,
+  onEditLocation,
+  onAddSublocation,
   selectedContainerId,
   flashId,
 }) {
@@ -64,6 +66,27 @@ export default function LocationDetailPanel({
     [locations, locationId]
   );
 
+  // Every active location below this one (cycle-safe).
+  const descendantIds = useMemo(() => {
+    const out = new Set(); const stack = [locationId];
+    while (stack.length) {
+      const id = stack.pop();
+      locations.forEach(l => { if (l.parent_id === id && l.active !== false && !out.has(l.id) && l.id !== locationId) { out.add(l.id); stack.push(l.id); } });
+    }
+    return out;
+  }, [locations, locationId]);
+
+  const descendantContainers = useMemo(() =>
+    containers.filter(c => c.active !== false && (c.location_id === locationId || descendantIds.has(c.location_id))),
+    [containers, locationId, descendantIds]
+  );
+
+  const totals = useMemo(() => {
+    const items = inventoryItems.filter(i => (i.quantity_on_hand || 0) > 0 && (i.location_id === locationId || descendantIds.has(i.location_id)));
+    return { containers: descendantContainers.length, parts: new Set(items.map(i => i.part_id)).size,
+      units: items.reduce((s, i) => s + (i.quantity_on_hand || 0), 0), locations: descendantIds.size };
+  }, [inventoryItems, locationId, descendantIds, descendantContainers]);
+
   if (!location) return null;
 
   const tc = getLocationTypeConfig(location.location_type);
@@ -94,34 +117,16 @@ export default function LocationDetailPanel({
           </div>
         )}
         <div className="flex-1 min-w-0">
-          <h3 className="text-base font-bold text-white truncate">{shopStorageName(location.location_area)}</h3>
+          <h3 className="text-lg font-bold text-white break-words leading-tight">{shopStorageName(location.location_area)}</h3>
+          <p className="text-xs text-gray-400 break-words mt-0.5">{buildLocationPathString(locationId, locations)}</p>
           <LocationBreadcrumb locationId={locationId} locations={locations} onNavigate={onNavigateLocation} compact />
         </div>
-        {/* Primary actions — always visible */}
-        <div className="flex gap-1 shrink-0">
-          {onToggleFavorite && (
-            <Button size="icon" variant="ghost" onClick={() => onToggleFavorite(locationId)}
-              className={cn("h-8 w-8", isFavorite ? "text-yellow-500" : "text-gray-500")}>
-              <Star className={cn("w-4 h-4", isFavorite && "fill-yellow-500")} />
-            </Button>
-          )}
-          {onPrintQR && !isLegacyUnassigned && (
-            <Button size="icon" variant="ghost" onClick={() => onPrintQR(location)} className="h-8 w-8 text-gray-400" title="Print Label">
-              <Printer className="w-4 h-4" />
-            </Button>
-          )}
-          {onMoveFromLocation && !isLegacyUnassigned && directItems.length > 0 && (
-            <Button size="sm" variant="ghost" onClick={() => onMoveFromLocation(locationId)} className="h-8 px-2 text-xs text-gray-400 hover:text-white gap-1" title="Move loose inventory">
-              <ArrowRightLeft className="w-3.5 h-3.5" /> Move
-            </Button>
-          )}
-          {onCreateContainer && !isLegacyUnassigned && (
-            <Button size="sm" variant="ghost" onClick={() => onCreateContainer(locationId)} className="h-8 px-2 text-xs text-gray-400 hover:text-white gap-1">
-              <Plus className="w-3.5 h-3.5" /> Container
-            </Button>
-          )}
-        </div>
       </div>
+      {!isLegacyUnassigned && (
+        <LocationHeaderActions location={location} isFavorite={isFavorite} canMoveStock={directItems.length > 0}
+          onToggleFavorite={onToggleFavorite} onEdit={onEditLocation} onAddSublocation={onAddSublocation}
+          onPrintQR={onPrintQR} onCreateContainer={onCreateContainer} onMoveFromLocation={onMoveFromLocation} />
+      )}
 
       {/* Project badge — visible if project storage */}
       {location.project_id && (() => {
@@ -136,13 +141,8 @@ export default function LocationDetailPanel({
         ) : null;
       })()}
 
-      {/* Quick stats — minimal */}
-      <div className="flex items-center gap-4 text-xs text-gray-400">
-        <span><span className="text-white font-semibold">{directItems.length}</span> parts</span>
-        <span><span className="text-white font-semibold">{totalUnits}</span> units</span>
-        {children.length > 0 && <span><span className="text-white font-semibold">{children.length}</span> sub-locations</span>}
-        {containersHere.length > 0 && <span><span className="text-white font-semibold">{containersHere.length}</span> containers</span>}
-      </div>
+      <LocationHeaderStats sublocationCount={children.length} total={totals}
+        direct={{ containers: containersHere.length, parts: new Set(directItems.map(i => i.part_id)).size, units: totalUnits }} />
 
       {/* Sub-locations — compact pills */}
       {children.length > 0 && (
@@ -155,7 +155,7 @@ export default function LocationDetailPanel({
               <button key={child.id} onClick={() => onNavigateLocation?.(child.id)}
                 className="flex items-center gap-1.5 px-2 py-1 bg-gray-800/40 rounded-md hover:bg-gray-800/70 transition-colors text-left">
                 <CIcon className="w-3.5 h-3.5 shrink-0" style={{ color: child.color || ctc.color }} />
-                <span className="text-xs text-gray-300 truncate max-w-[120px]">{child.location_area}</span>
+                <span className="text-xs text-gray-300 truncate max-w-[240px]" title={child.location_area}>{child.location_area}</span>
                 {childCount > 0 && <span className="text-[10px] px-1 py-0 rounded-full bg-gray-700 text-gray-300">{childCount}</span>}
               </button>
             );
@@ -163,27 +163,10 @@ export default function LocationDetailPanel({
         </div>
       )}
 
-      {/* Containers — clearly separated section */}
-      {containersHere.length > 0 && (
-        <div>
-          <div className="text-[10px] text-gray-500 uppercase tracking-wide mb-1.5">Containers</div>
-          <div className="space-y-1">
-            {containersHere.map(c => {
-              const itemCount = inventoryItems.filter(i => i.container_id === c.id && (i.quantity_on_hand || 0) > 0).length;
-              const proj = c.project_id ? projects.find(p => p.id === c.project_id) : null;
-              const homeLoc = c.home_location_id ? locations.find(l => l.id === c.home_location_id) : null;
-              return (
-                <ContainerCard key={c.id} container={c} itemCount={itemCount} location={location}
-                  homeLocation={homeLoc} project={proj} locations={locations}
-                  onMove={onMoveContainer} onReturnHome={(ctr) => onMoveContainer?.(ctr)}
-                  onSelect={onSelectContainer} compact
-                  isSelected={selectedContainerId === c.id}
-                  isFlashing={flashId === c.id} />
-              );
-            })}
-          </div>
-        </div>
-      )}
+      {/* Totes — filters apply only to documented storage containers, never to stock parts */}
+      <LocationContainersSection key={locationId} directContainers={containersHere} descendantContainers={descendantContainers}
+        hasSublocations={children.length > 0} locations={locations} projects={projects || []} inventoryItems={inventoryItems}
+        onSelect={onSelectContainer} onMove={onMoveContainer} selectedContainerId={selectedContainerId} flashId={flashId} />
 
       {/* Progressive disclosure — everything else */}
       {hasMoreInfo && (

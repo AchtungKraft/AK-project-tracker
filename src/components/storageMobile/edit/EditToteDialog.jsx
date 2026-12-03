@@ -10,6 +10,12 @@ import { useStorageCategories } from "@/components/inventory/labels/useStorageCa
 import { updateTote, TOTE_QUERY_KEYS } from "@/lib/toteEditApi";
 import EditToteFields from "./EditToteFields";
 import OwnerChangeConfirm from "./OwnerChangeConfirm";
+import InheritedItemsReview from "./InheritedItemsReview";
+
+const OWNER_CODES = ['OWNER_MISMATCH', 'LOCATION_PROJECT_CONFLICT', 'CONTENT_OWNER_CONFLICT'];
+/** Put a server error beside the field it concerns. */
+const fieldFor = (e) => OWNER_CODES.includes(e.code) || /client|project|owner/i.test(e.message) ? 'owner'
+  : /category/i.test(e.message) ? 'category' : /name/i.test(e.message) ? 'name' : 'general';
 
 /** Routine tote editing, separate from printing. `tote` is the Storage Mobile tote summary. */
 export default function EditToteDialog({ tote, onClose }) {
@@ -21,27 +27,33 @@ export default function EditToteDialog({ tote, onClose }) {
   }));
   const [picking, setPicking] = useState(null);
   const [confirming, setConfirming] = useState(false);
+  const [inherited, setInherited] = useState(null);
+  const [ack, setAck] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
+  const [errors, setErrors] = useState({});
   const { data: categories = [], isLoading: catsLoading } = useStorageCategories();
   const categoryMissing = !catsLoading && form.categoryId && !categories.some((c) => c.id === form.categoryId);
-  const set = (patch) => { setForm((f) => ({ ...f, ...patch })); setConfirming(false); setError(null); };
+  const set = (patch) => { setForm((f) => ({ ...f, ...patch })); setConfirming(false); setInherited(null); setAck(false); setErrors({}); };
   const ownerChanged = (form.project?.id || null) !== (tote.project_id || null) || (form.client?.id || null) !== (tote.owner_client_account_id || null);
   const hasOwner = form.project || form.client;
 
   const save = async () => {
+    if (!form.name.trim()) { setErrors({ name: 'Enter a tote name' }); return; }
+    if (ownerChanged && !hasOwner) { setErrors({ owner: 'A tote needs a project or a Client Account' }); return; }
     if (ownerChanged && !confirming) { setConfirming(true); return; }
-    setBusy(true); setError(null);
+    setBusy(true); setErrors({});
     try {
       await updateTote({
         container_id: tote.id, name: form.name, description: form.description, storage_category_id: form.categoryId,
-        ...(ownerChanged ? { project_id: form.project?.id || null, client_account_id: form.client?.id || null, confirm_owner_change: true } : {}),
+        ...(ownerChanged ? { project_id: form.project?.id || null, client_account_id: form.client?.id || null, confirm_owner_change: true, inherited_items_ack: ack } : {}),
       });
       TOTE_QUERY_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       toast.success('Tote saved');
       onClose();
-    } catch (e) { setError(e.message); setConfirming(false); }
-    finally { setBusy(false); }
+    } catch (e) {
+      if (e.code === 'INHERITED_OWNER_REVIEW') { setInherited(e.items || []); return; }
+      setErrors({ [fieldFor(e)]: e.message }); setConfirming(false);
+    } finally { setBusy(false); }
   };
 
   const pickProject = (o) => {
@@ -49,6 +61,7 @@ export default function EditToteDialog({ tote, onClose }) {
     // A project with its own client: a different separately chosen client would conflict, so clear it.
     set({ project: { id: o.id, name: o.name, client: o.client }, ...(o.client_account_id && form.client && form.client.id !== o.client_account_id ? { client: null } : {}) });
   };
+  const blocked = busy || categoryMissing || (inherited && !ack);
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
@@ -62,18 +75,18 @@ export default function EditToteDialog({ tote, onClose }) {
               <p className="font-mono text-xs text-red-300">{tote.short_code}</p>
             </div>
             <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
-              <EditToteFields form={form} set={set} categories={categories} categoryMissing={categoryMissing} busy={busy} onPick={setPicking} />
+              <EditToteFields form={form} set={set} categories={categories} categoryMissing={categoryMissing} busy={busy} onPick={setPicking} errors={errors} />
               {confirming && <OwnerChangeConfirm from={{ client: tote.client_name, project: tote.project_name }}
                 to={{ client: form.client?.name || form.project?.client, project: form.project?.name }} />}
-              {error && <p className="text-sm text-red-400">{error}</p>}
+              {inherited && <InheritedItemsReview items={inherited} acknowledged={ack} onAcknowledge={setAck} />}
+              {errors.general && <p className="text-sm text-red-400">{errors.general}</p>}
             </div>
             <div className="p-4 border-t border-gray-800 flex gap-2" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)' }}>
               <Button variant="outline" onClick={onClose} disabled={busy} className="flex-1 h-11">Cancel</Button>
-              <Button onClick={save} disabled={busy || !form.name.trim() || categoryMissing || (ownerChanged && !hasOwner)} className="flex-1 h-11">
+              <Button onClick={save} disabled={blocked} className="flex-1 h-11 bg-red-600 hover:bg-red-700 text-white font-semibold">
                 {busy && <Loader2 className="w-4 h-4 animate-spin" />}{confirming ? 'Confirm Change' : 'Save'}
               </Button>
             </div>
-            {ownerChanged && !hasOwner && <p className="px-4 pb-3 -mt-2 text-xs text-amber-400">A tote needs a project or a Client Account.</p>}
           </>}
       </DialogContent>
     </Dialog>

@@ -347,16 +347,27 @@ Deno.serve(async(req)=>{
         if(loc?.project_id&&loc.project_id!==nextProject){
           return reply({error:'This tote sits in another project\'s storage. Move the tote first, then change its project.',code:'LOCATION_PROJECT_CONFLICT'},409);
         }
-        // Documented items keep their own owner records. Block if any of them belongs to someone else.
+        // Documented items keep their own owner records. Block if any of them belongs to someone else,
+        // including when the tote's client or project is being cleared (explicit owner != new owner).
         const entries=(await db.entities.StoredProperty.filter({container_id:c.id},'-created_date',2000)).filter(e=>e.status==='in_storage');
-        const conflicts=entries.filter(e=>(e.client_account_id&&ownerId&&e.client_account_id!==ownerId)||(e.project_id&&nextProject&&e.project_id!==nextProject));
+        const conflicts=entries.filter(e=>(e.client_account_id&&e.client_account_id!==ownerId)||(e.project_id&&e.project_id!==nextProject));
         if(conflicts.length){
           return reply({error:`${conflicts.length} documented ${conflicts.length===1?'item belongs':'items belong'} to a different client or project (${conflicts.slice(0,3).map(e=>e.name).join(', ')}${conflicts.length>3?', …':''}). Move ${conflicts.length===1?'it':'them'} to another tote first.`,code:'CONTENT_OWNER_CONFLICT',conflicts:conflicts.map(e=>({id:e.id,name:e.name}))},409);
+        }
+        // Items with no owner fields of their own are shown under the tote's owner (inherited).
+        // If the tote's current owner changes, they would silently follow it: require explicit resolution.
+        const [curProj]=curProject?await db.entities.Project.filter({id:curProject}):[null];
+        const curOwner=curClient||curProj?.client_account_id||null;
+        const ownerMoves=(curOwner&&curOwner!==ownerId)||(curProject&&curProject!==nextProject);
+        const inherited=ownerMoves?entries.filter(e=>!e.client_account_id&&!e.project_id&&e.ownership_type!=='ak'&&e.ownership_type!=='third_party'):[];
+        if(inherited.length&&input.inherited_items_ack!==true){
+          return reply({error:`${inherited.length} documented ${inherited.length===1?'item has':'items have'} no owner of ${inherited.length===1?'its':'their'} own and would follow the tote to the new owner (${inherited.slice(0,3).map(e=>e.name).join(', ')}${inherited.length>3?', …':''}). Confirm they belong to the new owner, or move them to another tote first.`,code:'INHERITED_OWNER_REVIEW',inherited:inherited.map(e=>({id:e.id,name:e.name}))},409);
         }
         if(input.confirm_owner_change!==true) return reply({error:'Confirm the ownership change',code:'OWNER_CHANGE_CONFIRM_REQUIRED'},409);
         patch.project_id=nextProject;
         patch.client_account_id=nextClientIn;
-        ownerDetails={from:{project_id:curProject,client_account_id:curClient},to:{project_id:nextProject,client_account_id:nextClientIn},documented_items:entries.length};
+        ownerDetails={from:{project_id:curProject,client_account_id:curClient},to:{project_id:nextProject,client_account_id:nextClientIn},documented_items:entries.length,
+          ...(inherited.length?{inherited_items_confirmed:inherited.map(e=>e.id)}:{})};
       }
       if(!Object.keys(patch).length) return reply({success:true,container:c,changed:false});
       const updated=await db.entities.StorageContainer.update(c.id,patch);

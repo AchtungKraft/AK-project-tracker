@@ -199,6 +199,19 @@ Deno.serve(async (req) => {
       const page = Number.isInteger(body.page) && body.page >= 0 && body.page < 50 ? body.page : 0;
       return reply({ success: true, ...(await search(db, q, page)) });
     }
+    if (action === 'container_counts') {
+      // Lightweight per-tote counts for location listings. Reads record ids only, never images.
+      const ids = (Array.isArray(body.container_ids) ? body.container_ids : []).filter((id) => HEX.test(String(id))).slice(0, 200);
+      if (!ids.length) return reply({ success: true, counts: {} });
+      const [entries, photos] = await Promise.all([
+        db.entities.StoredProperty.filter({ container_id: { $in: ids }, status: 'in_storage' }, '-created_date', 10000),
+        db.entities.StoredPropertyPhoto.filter({ container_id: { $in: ids }, archived: false }, '-created_date', 20000),
+      ]);
+      const counts = Object.fromEntries(ids.map((id) => [id, { entries: 0, photos: 0 }]));
+      entries.forEach((e) => { if (counts[e.container_id]) counts[e.container_id].entries++; });
+      photos.forEach((p) => { if (counts[p.container_id]) counts[p.container_id].photos++; });
+      return reply({ success: true, counts });
+    }
     if (action === 'locations') {
       const rows = await db.entities.Location.list('sort_order', 2000);
       return reply({ success: true, locations: rows.filter((l) => l.active !== false).map((l) => ({

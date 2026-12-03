@@ -10,7 +10,8 @@ export default function CategorySelect({ categories, value, onChange, placeholde
       <SelectTrigger className={`h-9 bg-gray-950 border-gray-700 ${className}`}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
-      <SelectContent>
+      {/* Stays inside the viewport (and modals); long lists scroll on their own. */}
+      <SelectContent collisionPadding={12} className="max-h-[min(20rem,var(--radix-select-content-available-height))]">
         {options.map(c => (
           <SelectItem key={c.id} value={c.id} disabled={c.active === false}>
             <span className="flex items-center gap-2">

@@ -1,7 +1,8 @@
-import { useMemo } from "react";
-import { Star, Clock, ChevronRight, ChevronDown, MapPin, PackageOpen, Camera } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Star, Clock, ChevronRight, ChevronDown, MapPin, PackageOpen, Camera, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { getLocationTypeConfig } from "./locationTypeConfig";
+import { getLocationTypeConfig, buildLocationPathString } from "./locationTypeConfig";
+import LocationSearchResults from "./locations/LocationSearchResults";
 import { findReceivingLocation } from "@/lib/receivingLocationResolver";
 import { shopStorageName } from "./shopStorageNames";
 
@@ -15,6 +16,7 @@ export default function StorageNavigatePanel({
   onSelectLocation, onToggleExpand, onToggleFavorite, isFavorite, onToggleEmpty,
   inventoryItems, containers = [], onOpenPutAway, onOpenAssignLocation, onOpenDocumentBox,
 }) {
+  const [locQuery, setLocQuery] = useState('');
   const resolveLocation = (id) => locations.find(l => l.id === id);
   const favLocs = favorites.map(resolveLocation).filter(Boolean);
   const recentLocs = recents.filter(id => !favorites.includes(id)).map(resolveLocation).filter(Boolean).slice(0, 6);
@@ -59,7 +61,8 @@ export default function StorageNavigatePanel({
             </button>
           ) : <div className="w-3.5" />}
           {(() => { const tc = getLocationTypeConfig(location.location_type); const TI = tc.icon; return <TI className="w-3.5 h-3.5 shrink-0" style={{ color: location.color || tc.color }} />; })()}
-          <span className={cn("flex-1 truncate", isSelected && "font-semibold")}>{shopStorageName(location.location_area)}</span>
+          <span title={shopStorageName(location.location_area)} className={cn("flex-1 min-w-0 break-words line-clamp-2 leading-snug",
+            level === 0 ? "font-semibold text-gray-100" : "text-gray-300", isSelected && "font-semibold text-red-300")}>{shopStorageName(location.location_area)}</span>
           <button onClick={(e) => { e.stopPropagation(); onToggleFavorite(location.id); }}
             className={cn("shrink-0 p-0.5", isFavorite(location.id) ? "text-yellow-500" : "text-gray-700 opacity-0 group-hover:opacity-100 hover:text-yellow-500")}>
             <Star className={cn("w-3 h-3", isFavorite(location.id) && "fill-yellow-500")} />
@@ -67,7 +70,13 @@ export default function StorageNavigatePanel({
           {partCount > 0 && <span className={cn("shrink-0 text-[10px] px-1.5 py-0 rounded-full min-w-[20px] text-center", isSelected ? "bg-red-600 text-white" : "bg-gray-800 text-gray-500")}>{partCount}</span>}
           {(containerCounts.get(location.id)||0)>0&&<span className="text-[10px] text-indigo-400 shrink-0">{containerCounts.get(location.id)} bx</span>}
         </div>
-        {hasChildren && isExpanded && children.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)).filter(c => showEmptyLocations || (locationPartCounts[c.id] || 0) > 0 || containerCounts.has(c.id)).map(c => renderNode(c, level + 1))}
+        {hasChildren && isExpanded && (
+          <div className="border-l border-gray-800" style={{ marginLeft: `${(level * 14) + 14}px` }}>
+            <div style={{ marginLeft: `-${(level * 14) + 14}px` }}>
+              {children.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)).filter(c => showEmptyLocations || (locationPartCounts[c.id] || 0) > 0 || containerCounts.has(c.id)).map(c => renderNode(c, level + 1))}
+            </div>
+          </div>
+        )}
       </div>
     );
   };
@@ -124,7 +133,7 @@ export default function StorageNavigatePanel({
                   className={cn("w-full flex items-center gap-2 px-2 py-1.5 rounded text-sm transition-colors text-left",
                     isSelected ? "bg-red-950/40 text-red-400" : "hover:bg-gray-800/50 text-gray-300")}>
                   <TI className="w-3.5 h-3.5 shrink-0" style={{ color: loc.color || tc.color }} />
-                  <span className="flex-1 truncate">{loc.location_area==='UNASSIGNED_SYSTEM'?shopStorageName(loc.location_area):(loc.short_code||loc.location_area)}</span>
+                  <span className="flex-1 min-w-0 break-words line-clamp-2 leading-snug" title={buildLocationPathString(loc.id, locations)}>{shopStorageName(loc.location_area)}</span>
                   <span className="text-[10px] text-gray-500">{locationPartCounts[loc.id] || 0}</span>
                 </button>
               );
@@ -149,7 +158,7 @@ export default function StorageNavigatePanel({
                   className={cn("w-full flex items-center gap-2 px-2 py-1.5 rounded text-sm transition-colors text-left",
                     isSelected ? "bg-red-950/40 text-red-400" : "hover:bg-gray-800/50 text-gray-300")}>
                   <TI className="w-3.5 h-3.5 shrink-0" style={{ color: loc.color || tc.color }} />
-                  <span className="flex-1 truncate">{shopStorageName(loc.location_area)}</span>
+                  <span className="flex-1 min-w-0 break-words line-clamp-2 leading-snug" title={buildLocationPathString(loc.id, locations)}>{shopStorageName(loc.location_area)}</span>
                   <span className="text-[10px] text-gray-500">{locationPartCounts[loc.id] || 0}</span>
                 </button>
               );
@@ -164,6 +173,16 @@ export default function StorageNavigatePanel({
       {/* Browse tree */}
       <div className="flex-1 overflow-y-auto px-1 pb-2">
         <div className="text-[9px] text-gray-500 uppercase tracking-widest font-semibold px-2 py-1">Browse</div>
+        <div className="relative px-1 pb-1.5">
+          <Search className="absolute left-3 top-1/2 -translate-y-[60%] w-3.5 h-3.5 text-gray-500" />
+          <input value={locQuery} onChange={(e) => setLocQuery(e.target.value)} placeholder="Search locations or paths"
+            className="w-full h-8 pl-7 pr-7 rounded-md bg-gray-900/60 border border-gray-700 text-xs text-white placeholder:text-gray-500 focus:outline-none focus:border-red-700" />
+          {locQuery && <button onClick={() => setLocQuery('')} aria-label="Clear location search" className="absolute right-3 top-1/2 -translate-y-[60%] text-gray-500 hover:text-white"><X className="w-3.5 h-3.5" /></button>}
+        </div>
+        {locQuery.trim() ? (
+          <LocationSearchResults query={locQuery} locations={locations} selectedLocationId={selectedLocationId}
+            onSelect={(id) => { onSelectLocation(id); setLocQuery(''); }} />
+        ) : <>
         {(showEmptyLocations || unassignedCount > 0) && (
           <div className={cn("flex items-center gap-1.5 px-2 py-1.5 cursor-pointer hover:bg-gray-800/50 text-sm",
             selectedLocationId === 'unassigned' ? "text-yellow-400 bg-yellow-950/20" : "text-gray-300", unassignedCount === 0 && "opacity-50")}
@@ -175,6 +194,7 @@ export default function StorageNavigatePanel({
           </div>
         )}
         {rootLocations.map(loc => renderNode(loc, 0))}
+        </>}
       </div>
 
       {/* Footer */}

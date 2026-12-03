@@ -11,7 +11,7 @@ import { storageLocations, LOCATION_QUERY_KEYS } from "@/lib/storageLocationsApi
 import { toast } from "@/lib/notify";
 
 /** Create a location/sublocation, or rename / re-parent / describe one. Identity and QR never change. */
-export default function LocationForm({ mode, location, defaultParentId = null, locations, onClose, onSaved }) {
+export default function LocationForm({ mode, location, defaultParentId = null, locations, onClose, onSaved, dialog = false }) {
   const qc = useQueryClient();
   const index = useMemo(() => buildLocationIndex(locations), [locations]);
   const editing = mode === 'edit';
@@ -43,8 +43,10 @@ export default function LocationForm({ mode, location, defaultParentId = null, l
     finally { setBusy(false); }
   };
 
-  return (
-    <div className="fixed inset-0 z-[85] flex flex-col bg-gray-950 text-white" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+  // Desktop: the same form as a centered dialog instead of a full-screen panel.
+  const panel = (
+    <div className={dialog ? "w-full max-w-lg h-[min(640px,90vh)] flex flex-col bg-gray-950 text-white rounded-xl border border-gray-800 overflow-hidden shadow-2xl"
+      : "fixed inset-0 z-[85] flex flex-col bg-gray-950 text-white"} style={dialog ? undefined : { paddingTop: 'env(safe-area-inset-top, 0px)' }}>
       {picking ? (
         <LocationBrowser locations={locations} excludeIds={exclude} selectedId={parentId} title="Parent location"
           onBack={() => setPicking(false)} onPick={(l) => { setParentId(l.id); setPicking(false); }} />
@@ -72,6 +74,12 @@ export default function LocationForm({ mode, location, defaultParentId = null, l
           </Button>
         </div>
       </>}
+    </div>
+  );
+  if (!dialog) return panel;
+  return (
+    <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/70 p-4" onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+      {panel}
     </div>
   );
 }

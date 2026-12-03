@@ -9,6 +9,7 @@ export default function ContainerCard({
   container, itemCount, location, homeLocation, project, locations = [],
   onMove, onSelect, onReturnHome, compact = false,
   isSelected = false, isFlashing = false,
+  category = null, clientName = null, counts = null,
 }) {
   const tc = getContainerTypeConfig(container.container_type);
   const TypeIcon = tc.icon;
@@ -70,13 +71,25 @@ export default function ContainerCard({
             {tc.label}
           </Badge>
         </div>
+        {category && (
+          <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+            <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: category.color }} aria-hidden />
+            <span className="text-[11px] text-gray-300 truncate">{category.name}</span>
+          </div>
+        )}
+        {(clientName || project) && (
+          <div className="text-[11px] mt-0.5 truncate">
+            {clientName && <span className="text-emerald-300">{clientName}</span>}
+            {clientName && project && <span className="text-gray-600"> · </span>}
+            {project && <span className="text-blue-400">{project.name}</span>}
+          </div>
+        )}
         <div className="flex items-center gap-2 text-[10px] text-gray-500 mt-0.5 flex-wrap">
-          {noStockParts ? (
-            <span className="text-gray-400">View stored contents</span>
-          ) : (
-            <span>{itemCount} part{itemCount !== 1 ? 's' : ''}</span>
-          )}
-          {project && <span className="text-blue-400">· {project.name}</span>}
+          {counts ? <>
+            <span>{counts.entries} item{counts.entries !== 1 ? 's' : ''}</span>
+            <span>· {counts.photos} photo{counts.photos !== 1 ? 's' : ''}</span>
+          </> : !noStockParts ? null : <span className="text-gray-400">View stored contents</span>}
+          {!noStockParts && <span>{counts ? '· ' : ''}{itemCount} stock part{itemCount !== 1 ? 's' : ''}</span>}
           {isAwayFromHome && (
             <span className="text-amber-400 flex items-center gap-0.5">
               · <Home className="w-2.5 h-2.5" /> away

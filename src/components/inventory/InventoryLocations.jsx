@@ -41,6 +41,8 @@ import InventoryMoveWorkflow from "./move/InventoryMoveWorkflow";
 import MobileMoveWorkflow from "./mobile/MobileMoveWorkflow";
 import PutAwayWorkflow from "./putaway/PutAwayWorkflow";
 import ShopAssignLocation from "./ShopAssignLocation";
+import ResizableSidebar from "./locations/ResizableSidebar";
+import LocationForm from "@/components/storageMobile/locations/LocationForm";
 
 const STORAGE_KEY = 'achtung_inventory_locations_state';
 
@@ -129,6 +131,7 @@ export default function InventoryLocations({ onPartClick, urlLocationId }) {
   const [mobileMoveOpen, setMobileMoveOpen] = useState(false);
   const [putAwayOpen, setPutAwayOpen] = useState(false);
   const [assignLocationOpen, setAssignLocationOpen] = useState(false);
+  const [locationForm, setLocationForm] = useState(null); // { mode: 'edit'|'create', location?, parentId? }
   const [assignPartId, setAssignPartId] = useState(null);
   const openAssignLocation = (part = null) => { setAssignPartId(part?.id || null); setAssignLocationOpen(true); };
 
@@ -532,6 +535,10 @@ export default function InventoryLocations({ onPartClick, urlLocationId }) {
         onMoveFromContainer={handleStartMoveFromContainer}
         onPartClick={onPartClick} onOpenGallery={openGallery} partActions={partActions}
         getInventoryStats={getInventoryStats} getInventoryItemId={getInventoryItemId} />}
+      {locationForm && <LocationForm dialog={!isMobile} mode={locationForm.mode} location={locationForm.location}
+        defaultParentId={locationForm.parentId || null} locations={locations.filter(l => l.active !== false)}
+        onClose={() => setLocationForm(null)}
+        onSaved={(saved) => { if (locationForm.mode === 'create') handleLocationSelect(saved.id); }} />}
       {inventoryModalPart && <AddInventoryModal onClose={() => setInventoryModalPart(null)} preselectedPartId={inventoryModalPart.id} />}
       {orderModalPart && <OrderPartModal part={orderModalPart} onClose={() => setOrderModalPart(null)} />}
       {buildModalPart && <AddToBuildModal part={buildModalPart} onClose={() => setBuildModalPart(null)} />}
@@ -700,7 +707,9 @@ export default function InventoryLocations({ onPartClick, urlLocationId }) {
                     onToggleFavorite={toggleFavorite} onSelectContainer={handleSelectContainer}
                     onMoveContainer={containerHandlers.onMoveContainer} onCreateContainer={containerHandlers.onCreateContainer}
                     onMoveFromLocation={handleStartMoveFromLocation}
-                    onPrintQR={printLocationQR} />
+                    onPrintQR={printLocationQR}
+                    onEditLocation={(loc) => setLocationForm({ mode: 'edit', location: loc })}
+                    onAddSublocation={(loc) => setLocationForm({ mode: 'create', parentId: loc.id })} />
                 </div>
               )}
               {showingNeedsPlacement && <div className="px-3 py-2 bg-amber-950/20 border-b border-amber-800/30 flex gap-2 items-center">
@@ -781,7 +790,7 @@ export default function InventoryLocations({ onPartClick, urlLocationId }) {
         {/* Three-panel workspace */}
         <div className="flex-1 flex overflow-hidden">
           {/* LEFT — Navigate (~18%) */}
-          <div className="w-[200px] xl:w-[220px] shrink-0 border-r border-gray-800 bg-black/20">
+          <ResizableSidebar>
             <StorageNavigatePanel
               favorites={favorites} recents={recents} locations={locations}
               locationPartCounts={locationPartCounts} showEmptyLocations={showEmptyLocations}
@@ -795,7 +804,7 @@ export default function InventoryLocations({ onPartClick, urlLocationId }) {
               onOpenDocumentBox={openDocumentBoxPicker}
               onOpenPutAway={() => setPutAwayOpen(true)}
             />
-          </div>
+          </ResizableSidebar>
 
           {/* CENTER + INSPECTOR share a workspace header */}
           <div className="flex-1 flex flex-col overflow-hidden min-w-0">
@@ -828,7 +837,9 @@ export default function InventoryLocations({ onPartClick, urlLocationId }) {
                         onToggleFavorite={toggleFavorite} onSelectContainer={handleSelectContainer}
                         onMoveContainer={containerHandlers.onMoveContainer} onCreateContainer={containerHandlers.onCreateContainer}
                         onMoveFromLocation={handleStartMoveFromLocation}
-                        onPrintQR={printLocationQR} selectedContainerId={selectedContainer?.id} flashId={flashId} />
+                        onPrintQR={printLocationQR} selectedContainerId={selectedContainer?.id} flashId={flashId}
+                        onEditLocation={(loc) => setLocationForm({ mode: 'edit', location: loc })}
+                        onAddSublocation={(loc) => setLocationForm({ mode: 'create', parentId: loc.id })} />
                     </div>
                     {renderLocationContent()}
                     {filteredParts.length > 0 && (
