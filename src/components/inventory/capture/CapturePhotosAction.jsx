@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Camera } from "lucide-react";
 import { fetchUnsortedPhotoCount } from "@/lib/quickCaptureUpload";
 import QuickCaptureDialog from "./QuickCaptureDialog";
+import { useHasCaptureDraft } from "./useCaptureDraft";
 
 export function useUnsortedPhotoCount(containerId) {
   return useQuery({
@@ -16,10 +17,11 @@ export function useUnsortedPhotoCount(containerId) {
 /** Primary tote action: opens photo-first capture for this box only. */
 export default function CapturePhotosAction({ container, label = 'Capture Photos', className = 'h-9 text-sm' }) {
   const [open, setOpen] = useState(false);
+  const hasDraft = useHasCaptureDraft(container.id);
   return (
     <>
       <Button size="sm" onClick={() => setOpen(true)} className={`gap-1.5 bg-red-600 hover:bg-red-700 text-white ${className}`}>
-        <Camera className="w-4 h-4" /> {label}
+        <Camera className="w-4 h-4" /> {hasDraft ? 'Resume Capture' : label}
       </Button>
       {open && <QuickCaptureDialog container={container} onClose={() => setOpen(false)} />}
     </>

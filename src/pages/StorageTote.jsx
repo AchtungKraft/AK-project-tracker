@@ -14,6 +14,7 @@ import { storageMobile, rememberTote } from "@/lib/storageMobileApi";
 import DeleteToteDialog from "@/components/storageMobile/edit/DeleteToteDialog";
 import { TOTE_QUERY_KEYS } from "@/lib/toteEditApi";
 import { toast } from "@/lib/notify";
+import { useHasCaptureDraft } from "@/components/inventory/capture/useCaptureDraft";
 
 /** Photo-first tote screen for the shop floor. Remounts only when the tote changes, not when ?item= changes. */
 export default function StorageTote() {
@@ -43,10 +44,18 @@ function ToteScreen({ id }) {
     setOpen(null);
     if (params.get('do')) { const next = new URLSearchParams(params); next.delete('do'); setParams(next, { replace: true }); }
   };
+  // Capture is kept in the URL so that if Safari reloads the page while the camera is open,
+  // the Capture dialog comes back (with its interrupted-capture recovery) instead of vanishing.
+  const openCapture = () => {
+    setOpen('capture');
+    const next = new URLSearchParams(params); next.set('do', 'capture'); setParams(next, { replace: true });
+  };
+  const hasDraft = useHasCaptureDraft(id);
 
   const body = !id ? <p className="text-gray-400">No tote selected. <Link to="/storage" className="underline">Back to Storage</Link></p>
     : isLoading ? <div className="flex items-center gap-2 py-16 justify-center text-gray-400"><Loader2 className="w-5 h-5 animate-spin" /> Opening tote…</div>
-    : isError ? (
+    // A failed background refresh keeps the loaded tote (and any open dialog) on screen.
+    : isError && !tote ? (
       <div className="py-12 text-center space-y-3">
         <p className="text-amber-400">{error.message}</p>
         <Link to="/storage" className="text-sm text-gray-300 underline">Back to Storage</Link>
@@ -55,8 +64,8 @@ function ToteScreen({ id }) {
       <>
         <ToteHeader tote={tote} />
         <div className="flex gap-2">
-          <Button onClick={() => setOpen('capture')} className="flex-1 h-11 text-sm gap-2">
-            <Camera className="w-5 h-5" /> Capture Photos
+          <Button onClick={openCapture} className="flex-1 h-11 text-sm gap-2">
+            <Camera className="w-5 h-5" /> {hasDraft ? 'Resume Capture' : 'Capture Photos'}
           </Button>
           <Button variant="outline" onClick={() => setOpen('move')} className="h-11 px-3 text-sm gap-1.5">
             <ArrowRightLeft className="w-4 h-4" /> Move Tote

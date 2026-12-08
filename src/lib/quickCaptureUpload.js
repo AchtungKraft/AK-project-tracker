@@ -26,24 +26,29 @@ export async function fetchUnsortedPhotoCount(containerId) {
 export async function uploadCaptureFiles({ item, cache }) {
   const original = cache.uri ? Promise.resolve(cache.uri)
     : uploadPrivate(item.file).then((u) => (cache.uri = u)).catch((e) => { throw new StoragePhotoStageError('upload', e); });
+  // Reuses the preview already made when the photo was added (cache.thumbFile), so the full image is decoded once.
+  const thumbFile = cache.thumbFile !== undefined ? Promise.resolve(cache.thumbFile) : makeStorageThumbnail(item.file);
   const preview = cache.thumbUri !== undefined ? Promise.resolve(cache.thumbUri)
-    : makeStorageThumbnail(item.file).then((t) => (t ? uploadPrivate(t).catch(() => null) : null)).then((u) => (cache.thumbUri = u));
+    : thumbFile.then((t) => (t ? uploadPrivate(t).catch(() => null) : null)).then((u) => (cache.thumbUri = u));
   const [uri, thumbUri] = await Promise.all([original, preview]);
   return { uri, thumbUri };
 }
 
+/** Short-lived link for showing a recovered photo (uploaded earlier in an interrupted session). */
+export async function signCapturePreview(uri) {
+  const data = responseData(await base44.integrations.Core.CreateFileSignedUrl({ file_uri: uri, expires_in: 3600 }));
+  return data?.signed_url || null;
+}
+
 const filePayload = (item, files) => ({
   capture_key: item.key, file_uri: files.uri, thumbnail_uri: files.thumbUri || undefined,
-  original_file_name: item.file.name, original_mime_type: item.file.type, original_size_bytes: item.file.size,
+  original_file_name: item.meta?.name || undefined, original_mime_type: item.meta?.type || undefined, original_size_bytes: item.meta?.size || undefined,
   // Flagged photos are read for text on the server after they are saved; it never blocks the save.
   ocr_requested: item.ocr === true,
 });
 
-/** Quick Photos: saves one photo straight to the tote as an unsorted photo. */
-export async function saveQuickCapturePhoto({ item, cache, containerId, onStage }) {
-  onStage('uploading');
-  const files = await uploadCaptureFiles({ item, cache });
-  onStage('saving');
+/** Quick Photos: registers one already-uploaded photo with the tote as an unsorted photo. */
+export async function saveQuickCapturePhoto({ item, files, containerId }) {
   try {
     const data = responseData(await base44.functions.invoke('storageProperty', {
       action: 'add_unsorted_photo', container_id: containerId, capture_batch_id: item.batchId, ...filePayload(item, files),
