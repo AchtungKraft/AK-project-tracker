@@ -184,7 +184,7 @@ export function useQuickCapture(containerId) {
    * New Item / Add to Item: waits for every photo to upload, then one server step creates the item
    * and attaches them all. A retry reuses the same item key and finished uploads.
    */
-  const saveItem = useCallback(({ name, propertyId } = {}) => guard(async () => {
+  const saveItem = useCallback(({ name, propertyId, details } = {}) => guard(async () => {
     const queue = unsavedQueue();
     if (!queue.length) return { saved: 0, failed: 0 };
     const uploads = [];
@@ -203,7 +203,7 @@ export function useQuickCapture(containerId) {
     try {
       const order = new Map(queue.map((i, n) => [i.key, n]));
       uploads.sort((a, b) => order.get(a.item.key) - order.get(b.item.key));
-      const result = await saveCapturedItem({ containerId, itemKey: itemKey.current, propertyId, name, batchId: batchId.current, uploads });
+      const result = await saveCapturedItem({ containerId, itemKey: itemKey.current, propertyId, name, details, batchId: batchId.current, uploads });
       queue.forEach(i => patch(i.key, { status: 'saved' }));
       clearSaved();
       itemKey.current = newKey(); batchId.current = newKey();

@@ -30,6 +30,9 @@ export default function QuickCaptureDialog({ container, onClose, target }) {
   const [pref, setPref] = useLocalPreference('ak_capture_mode', 'quick', ['quick', 'item']);
   const mode = target ? 'existing' : pref;
   const [name, setName] = useState('');
+  const [quantity,setQuantity]=useState('');
+  const [description,setDescription]=useState('');
+  const [notes,setNotes]=useState('');
   const [sessionItems, setSessionItems] = useState(0);
   const draft = useCaptureDraft(container.id, !target);
   useCaptureLifecycleLog({ container: container.id, mode });
@@ -37,7 +40,7 @@ export default function QuickCaptureDialog({ container, onClose, target }) {
   const pickingRef = useRef(false);
   const failed = items.filter(i => i.status === 'failed').length;
   const tote = container.short_code || container.name;
-  const dirty = unsaved > 0 || (mode === 'item' && !!name.trim());
+  const dirty = unsaved > 0 || (mode === 'item' && !!(name.trim()||quantity.trim()||description.trim()||notes.trim()));
 
   useEffect(() => holdLayout(), []);
   useEffect(() => () => { if (!closedRef.current) endCaptureSession('unmounted_without_close'); }, []);
@@ -50,7 +53,7 @@ export default function QuickCaptureDialog({ container, onClose, target }) {
   }, [dirty]);
 
   // Keep the temporary draft current (uploaded photo references, mode, name, save keys).
-  useEffect(() => { draft.save({ mode, name, ...draftState() }); }, [items, name, mode, draft.save, draftState]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { draft.save({ mode, name, quantity, description, notes, ...draftState() }); }, [items, name, quantity, description, notes, mode, draft.save, draftState]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Safety net for pickers that report neither a file nor a cancel.
   useEffect(() => {
@@ -91,7 +94,9 @@ export default function QuickCaptureDialog({ container, onClose, target }) {
       if (!keepOpen) closeWith('saved_done');
       return;
     }
-    const r = await saveItem({ name: mode === 'item' ? name.trim() : undefined, propertyId: target?.id });
+    const qty=quantity.trim()===''?null:Number(quantity);
+    if(mode==='item'&&qty!==null&&(!Number.isFinite(qty)||qty<=0||qty>99999))return toast.error('Enter a quantity greater than zero and no more than 99,999, or leave blank.');
+    const r = await saveItem({ name: mode === 'item' ? name.trim() : undefined, propertyId: target?.id, details: mode==='item'?{quantity:qty,description:description.trim(),notes:notes.trim()}:undefined });
     if (!r) return;
     logCapture(r.failed ? 'save_failed' : 'save_completed', { mode, saved: r.saved, failed: r.failed, stage: r.stage || null, keepOpen });
     if (r.failed) {
@@ -103,7 +108,7 @@ export default function QuickCaptureDialog({ container, onClose, target }) {
     if (mode === 'existing') { toast.success(`Added ${plural(r.saved, 'photo')} to ${target.name}`); return closeWith('added_to_item'); }
     toast.success(`Saved ${r.item?.name || 'item'} · ${plural(r.saved, 'photo')}`);
     setSessionItems((n) => n + 1);
-    setName('');
+    setName('');setQuantity('');setDescription('');setNotes('');
     if (!keepOpen) closeWith('saved_done');
   };
 
@@ -127,7 +132,7 @@ export default function QuickCaptureDialog({ container, onClose, target }) {
     const d = draft.pending;
     restore(d);
     if (!target && ['quick', 'item'].includes(d.mode)) setPref(d.mode);
-    setName(d.name || '');
+    setName(d.name || '');setQuantity(String(d.quantity??''));setDescription(d.description||'');setNotes(d.notes||'');
     draft.resolve();
     logCapture('draft_recovered', { photos: d.photos.length, mode: d.mode });
   };
@@ -158,8 +163,12 @@ export default function QuickCaptureDialog({ container, onClose, target }) {
         {draft.pending && <DraftRecoveryPrompt draft={draft.pending} busy={saving} onRecover={recover} onDiscard={discardDraft} />}
         {!target && <CaptureModeTabs mode={mode} onChange={setPref} disabled={blocked || items.length > 0} />}
         {mode === 'item' && (
-          <Input value={name} onChange={(e) => setName(e.target.value)} disabled={blocked} maxLength={150}
-            placeholder="Item name (optional)" enterKeyHint="done" className="h-12 bg-gray-900 border-gray-700 text-base" />
+          <div className="space-y-2"><Input aria-label="Item name" value={name} onChange={(e) => setName(e.target.value)} disabled={blocked} maxLength={150}
+            placeholder="Item name (optional)" enterKeyHint="next" className="h-12 bg-gray-900 border-gray-700 text-base" />
+          <Input aria-label="Quantity" type="number" inputMode="decimal" min="0" max="99999" step="any" value={quantity} onChange={e=>setQuantity(e.target.value)} disabled={blocked} placeholder="Quantity (blank = uncounted)" className="h-11 bg-gray-900 border-gray-700 text-base"/>
+          <textarea aria-label="Description" value={description} onChange={e=>setDescription(e.target.value)} disabled={blocked} maxLength={1200} rows={2} placeholder="Description (optional)" className="w-full rounded-md border border-gray-700 bg-gray-900 p-3 text-base"/>
+          <textarea aria-label="Notes" value={notes} onChange={e=>setNotes(e.target.value)} disabled={blocked} maxLength={1200} rows={2} placeholder="Notes (optional)" className="w-full rounded-md border border-gray-700 bg-gray-900 p-3 text-base"/>
+          </div>
         )}
         <CaptureSourceButtons onFiles={addFiles} onPickStart={onPickStart} onPickEnd={onPickEnd} disabled={blocked}
           takeLabel={mode === 'item' && items.length ? 'Take Another Photo' : 'Take Photo'} />

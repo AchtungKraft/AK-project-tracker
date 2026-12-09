@@ -435,6 +435,8 @@ Deno.serve(async (req)=>{
         [item]=await db.entities.StoredProperty.filter({id:body.property_id,container_id:container.id});
         if(!item||item.status!=='in_storage') return respond({error:'Item is not in this tote'},409);
       }else{
+        const qty=body.quantity??null;
+        if(qty!==null&&(!Number.isFinite(qty)||qty<=0||qty>99999))return respond({error:'Quantity must be positive and no more than 99999'},400);
         const itemKey=body.item_key;
         if(!idOk(itemKey)) return respond({error:'Stable item_key required'},400);
         const byItemKey=()=>db.entities.StoredProperty.filter({intake_key:itemKey,container_id:container.id},'created_date',5);
@@ -444,7 +446,7 @@ Deno.serve(async (req)=>{
             intake_key:itemKey,name:safeText(body.name,150)||'Unidentified contents',property_type:'unidentified',
             ownership_type:container.client_account_id?'client':'unknown',
             client_account_id:container.client_account_id||null,project_id:container.project_id||null,
-            container_id:container.id,location_id:null,quantity_known:false,quantity:null,condition:'unknown',
+            container_id:container.id,location_id:null,quantity_known:qty!==null,quantity:qty,description:safeText(body.description,1200),notes:safeText(body.notes,1200),condition:'unknown',
             status:'in_storage',created_by:user.id,last_updated_by:user.id,
           });
           // No unique constraint: a concurrent retry keeps only the oldest item.

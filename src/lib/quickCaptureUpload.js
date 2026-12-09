@@ -64,11 +64,11 @@ export async function saveQuickCapturePhoto({ item, files, containerId }) {
  * One step: creates the item (or uses propertyId) and attaches every uploaded photo.
  * Retrying with the same itemKey and capture keys never creates duplicates.
  */
-export async function saveCapturedItem({ containerId, itemKey, propertyId, name, batchId, uploads }) {
+export async function saveCapturedItem({ containerId, itemKey, propertyId, name, details, batchId, uploads }) {
   try {
     const res = await base44.functions.invoke('storageProperty', {
       action: 'save_item', container_id: containerId, item_key: itemKey, property_id: propertyId || undefined,
-      name: name || undefined, capture_batch_id: batchId,
+      name: name || undefined, ...(!propertyId&&details?details:{}), capture_batch_id: batchId,
       photos: uploads.map(({ item, files }) => filePayload(item, files)),
     });
     const data = responseData(res);

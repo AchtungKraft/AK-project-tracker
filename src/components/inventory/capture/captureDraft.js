@@ -9,7 +9,7 @@ const TTL = 7 * 24 * 3600 * 1000;
 
 export const draftKey = (userId, containerId) => (userId && containerId ? `${PREFIX}${userId}:${containerId}` : null);
 
-const hasWork = (d) => (d.photos?.length || 0) > 0 || !!(d.name || '').trim();
+const hasWork = (d) => (d.photos?.length || 0) > 0 || !!(d.name || '').trim() || !!String(d.quantity??'').trim() || !!(d.description||'').trim() || !!(d.notes||'').trim();
 
 export function readDraft(store, userId, containerId, now = Date.now()) {
   const k = draftKey(userId, containerId);
@@ -32,7 +32,7 @@ export function writeDraft(store, userId, containerId, data, now = Date.now()) {
     key: p.key, uri: p.uri, thumbUri: p.thumbUri || null, ocr: p.ocr === true,
     meta: { name: p.meta?.name || null, type: p.meta?.type || null, size: p.meta?.size || null },
   }));
-  const draft = { v: VERSION, userId, containerId, savedAt: now, mode: data.mode, name: data.name || '', itemKey: data.itemKey, batchId: data.batchId, photos };
+  const draft = { v: VERSION, userId, containerId, savedAt: now, mode: data.mode, name: data.name || '', quantity: data.quantity??'', description: data.description||'', notes: data.notes||'', itemKey: data.itemKey, batchId: data.batchId, photos };
   try {
     if (!hasWork(draft)) store.removeItem(k); else store.setItem(k, JSON.stringify(draft));
     return true;
