@@ -3,11 +3,11 @@ import { ChevronRight, MapPin } from "lucide-react";
 import { toteUrl } from "@/lib/storageMobileApi";
 
 /** One tappable tote: number, name, where it is, who it belongs to and why it matched. */
-export default function ToteRow({ tote, act }) {
+export default function ToteRow({ tote, act, compact = false }) {
   const owner = [tote.client_name, tote.project_name].filter(Boolean).join(' · ');
   return (
     <Link to={toteUrl(tote.id, act)}
-      className="flex items-center gap-3 rounded-xl border border-gray-800 bg-gray-900/60 px-3 py-3 active:bg-gray-800 hover:border-gray-700 min-w-0">
+      className={"flex items-center gap-3 rounded-xl border border-gray-800 bg-gray-900/60 px-3 active:bg-gray-800 hover:border-gray-700 min-w-0 "+(compact?"py-2":"py-3")}>
       <div className="flex-1 min-w-0">
         {tote.short_code && <div className="font-mono text-xs font-semibold text-red-300 truncate">{tote.short_code}</div>}
         <div className="text-[15px] font-semibold text-white truncate">{tote.name}</div>

@@ -4,7 +4,7 @@ import { storageMobile } from "@/lib/storageMobileApi";
 import ToteRow from "./ToteRow";
 
 /** The signed-in user's own recently opened totes. */
-export default function RecentTotes({ act, title = 'Recent totes' }) {
+export default function RecentTotes({ act, title = 'Recent totes', compact = false }) {
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['storageMobileRecent'],
     queryFn: () => storageMobile('recent').then((d) => d.containers || []),
@@ -20,7 +20,7 @@ export default function RecentTotes({ act, title = 'Recent totes' }) {
       ) : data.length === 0 ? (
         <p className="text-sm text-gray-500 py-2">Totes you open will show up here.</p>
       ) : (
-        <div className="space-y-2">{data.map((t) => <ToteRow key={t.id} tote={t} act={act} />)}</div>
+        <div className="space-y-2">{data.map((t) => <ToteRow key={t.id} tote={t} act={act} compact={compact} />)}</div>
       )}
     </section>
   );

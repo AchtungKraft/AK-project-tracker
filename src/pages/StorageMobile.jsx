@@ -1,7 +1,7 @@
 import { useState } from "react";
 import ContentsBrowse from "@/components/storageMobile/ContentsBrowse";
 import StorageBrowse from "@/components/storageMobile/StorageBrowse";
-import { Search } from "lucide-react";
+import { Search, Package, Layers, MapPin } from "lucide-react";
 import SearchResults from "@/components/storageMobile/SearchResults";
 import { useDebounced } from "@/components/storageMobile/useDebounced";
 import { Link, useSearchParams } from "react-router-dom";
@@ -31,9 +31,9 @@ export default function StorageMobile() {
   };
   return (
     <StorageGate>
-      <div className="mx-auto w-full max-w-6xl space-y-5 pb-4">
+      <div className="mx-auto w-full max-w-[1600px] min-w-0 space-y-5 px-4 py-4 sm:px-6 lg:px-7 lg:py-6">
         <div className="flex flex-wrap items-end justify-between gap-2">
-          <h1 className="text-2xl font-bold text-white">Storage</h1>
+          <div><h1 className="text-2xl lg:text-3xl font-bold text-white">STORAGE</h1><p className="text-sm text-gray-400 mt-1">Find, document and manage physical property across the shop.</p></div>
           <div className="flex items-center gap-3">
             {isAdmin && <Link to="/storage/deleted" className="text-xs text-gray-400 underline-offset-2 hover:underline">Recently Deleted</Link>}
             <Link to="/partstracker?tab=locations" className="text-xs text-gray-400 underline-offset-2 hover:underline">Full Locations</Link>
@@ -54,13 +54,16 @@ export default function StorageMobile() {
           </div>
           {search.trim().length > 0 && <SearchResults q={q} />}
         </section>
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[{url:"/storage?view=totes",title:"Totes / Boxes",desc:"Browse containers and photos",Icon:Package},{url:"/storage?view=contents",title:"Contents",desc:"Find individual documented items",Icon:Layers},{url:"/storage/locations",title:"Locations",desc:"Explore shelves and storage areas",Icon:MapPin}].map(({url,title,desc,Icon})=><Link key={url} to={url} className="rounded-xl border border-gray-700 bg-gray-900/70 p-4 hover:border-red-500 flex items-center gap-3"><Icon className="w-6 h-6 shrink-0 text-red-300"/><div><div className="font-semibold text-white">{title}</div><div className="text-xs text-gray-400">{desc}</div></div></Link>)}
+        </div>
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <section className="space-y-3 min-w-0">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-400">Shop actions</h2>
             <StorageHomeActions onScan={(act) => setScan({ act })} onPrint={() => setPrinting('new')} />
             <UnassignedShortcut locations={locations} />
           </section>
-          <section className="min-w-0"><RecentTotes /></section>
+          <section className="min-w-0"><RecentTotes compact /></section>
         </div>
         </>}
       </div>
