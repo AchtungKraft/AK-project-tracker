@@ -19,7 +19,7 @@ export default function UnifiedStorageSearch({q, locationId=""}) {
   const matched=new Set([...ts,...is].map(r=>r.location_id).filter(Boolean));
   const locs=(tree.data||[]).filter(l=>l.active!==false&&!l.removal_state&&(!locationId||l.id===locationId)&&(matched.has(l.id)||[l.location_area,l.short_code].some(v=>String(v||"").toLowerCase().includes(q.toLowerCase()))));
   const status=(query,rs,label)=><>{query.isLoading?<p className="text-gray-400">Searching…</p>:query.isError?<p role="alert">{query.error.message} <button onClick={()=>query.refetch()}>Retry</button></p>:!rs.length?<p className="text-gray-400">No matching {label}.</p>:null}</>;
-  const more=query=>query.hasNextPage&&<button className="w-full rounded border border-gray-700 p-3" disabled={query.isFetchingNextPage} onClick={()=>query.fetchNextPage()}>Load more</button>;
+  const more=(query,label)=>query.hasNextPage&&<button className="w-full rounded border border-gray-700 p-3" disabled={query.isFetchingNextPage} onClick={()=>query.fetchNextPage()}>{query.isFetchingNextPage?"Loading…":"Load more "+label}</button>;
   if(q.length<2)return <p className="text-sm text-gray-400">Enter at least two characters.</p>;
   const entries=is.map(i=>({key:"item:"+i.id,item:i,tote:i.tote,location_id:i.location_id,location_name:i.location_name,client_name:i.client_name,project_name:i.project_name}));
   const represented=new Set(is.map(i=>i.tote?.id).filter(Boolean));
@@ -44,7 +44,7 @@ export default function UnifiedStorageSearch({q, locationId=""}) {
     <p className="text-xs text-gray-400">Documented property, not available inventory. Groups reflect loaded results.</p>
     {status(totes,ts,"totes")}{status(items,is,"items")}
     {renderGroups(entries,modes[mode])}
-    {more(totes)}{more(items)}
+    {more(totes,"totes")}{more(items,"items")}
     {locs.filter(l=>!matched.has(l.id)).map(l=><Link key={l.id} to={locationUrl(l.id)} className="flex gap-3 items-center rounded-xl border border-gray-700 bg-gray-900 p-3"><MapPin className="w-5 h-5 text-red-300"/><span>{l.location_area} · matching location name</span></Link>)}
   </div>;
 }

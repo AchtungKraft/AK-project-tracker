@@ -1,3 +1,6 @@
+import { Link } from "react-router-dom";
+import { toteUrl } from "@/lib/storageMobileApi";
+import { locationUrl } from "@/lib/storageLocationsApi";
 import { BadgeCheck, MapPin, PackageCheck } from "lucide-react";
 
 const Row = ({ label, children }) => (
@@ -18,9 +21,12 @@ export default function EntryDetailInfo({ entry, item, tote }) {
       {(entry?.description || item.description) && <Row label="Description">{entry?.description || item.description}</Row>}
       {(entry?.notes || item.notes) && <Row label="Notes">{entry?.notes || item.notes}</Row>}
       <Row label="In tote">
-        <span className="font-mono text-xs text-red-300">{tote.short_code}</span> {tote.name !== tote.short_code ? tote.name : ''}
-        <span className="flex items-center gap-1 text-[11px] text-gray-400"><MapPin className="w-3 h-3 shrink-0" />{tote.location_path?.join(' › ') || 'No location'}</span>
+        <Link to={toteUrl(tote.id)} className="text-blue-300 underline"><span className="font-mono text-xs">{tote.short_code}</span> {tote.name !== tote.short_code ? tote.name : ''}</Link>
+        <span className="flex items-center gap-1 text-[11px] text-gray-400"><MapPin className="w-3 h-3 shrink-0" />{tote.location_id ? <Link className="text-blue-300 underline" to={locationUrl(tote.location_id)}>{tote.location_path?.join(' › ') || tote.location_name || 'Open location'}</Link> : 'No location'}</span>
       </Row>
+      <Row label="Ownership">{{client:"Client-owned",ak:"AK-owned",third_party:"Third party",unknown:"Not recorded"}[entry?.ownership_type]||"Not recorded"}</Row>
+      {tote.client_name&&<Row label="Tote client">{tote.client_name}</Row>}
+      {tote.project_name&&<Row label="Tote project">{tote.project_name}</Row>}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ScanLine, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -13,8 +13,10 @@ import { useDebounced } from "@/components/storageMobile/useDebounced";
 const HINT = { capture: 'Pick a tote to capture photos', move: 'Pick a tote to move' };
 
 export default function StorageFind() {
-  const act = new URLSearchParams(useLocation().search).get('do') || undefined;
-  const [text, setText] = useState('');
+  const [params,setParams]=useSearchParams();
+  const act=params.get('do')||undefined;
+  const text=params.get('q')||'';
+  const setText=value=>setParams(prev=>{const next=new URLSearchParams(prev);if(value)next.set('q',value);else next.delete('q');return next;},{replace:true});
   const [scanning, setScanning] = useState(false);
   const q = useDebounced(text.trim(), 300);
   return (
