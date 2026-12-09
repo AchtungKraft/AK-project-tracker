@@ -311,9 +311,10 @@ Deno.serve(async (req) => {
           db.entities.StoredProperty.filter({ container_id: row.id, status: 'in_storage' }, '-updated_date', 6),
           db.entities.StoredPropertyPhoto.filter({ container_id: row.id, archived: false }, '-created_date', 12),
         ]);
-        const thumbs = await Promise.all(photos.filter(p => p.thumbnail_uri).slice(0, 3).map(p =>
+        const preferred = row.photo_match?.thumb_url;
+        const thumbs = await Promise.all(photos.filter(p => p.thumbnail_uri && p.id !== row.photo_match?.photo_id).slice(0, preferred ? 2 : 3).map(p =>
           db.integrations.Core.CreateFileSignedUrl({ file_uri: p.thumbnail_uri, expires_in: 3600 }).then(s => s.signed_url).catch(() => null)));
-        return { ...row, contents_preview: items.map(i => i.name), thumbs: thumbs.filter(Boolean), preview_has_more: items.length === 6 };
+        return { ...row, contents_preview: items.map(i => i.name), thumbs: [preferred,...thumbs].filter(Boolean), preview_has_more: items.length === 6 };
       }));
       return reply({ success: true, results, page, has_more: matched ? matched.has_more : found.length > PAGE });
     }

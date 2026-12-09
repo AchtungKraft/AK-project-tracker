@@ -68,7 +68,7 @@ export default function StorageLocations() {
           </div>
         )}
         {!selecting && !removeMode && <UnassignedShortcut locations={locations} />}
-        {propertySearch && !selecting && !removeMode ? <SearchResults q={debounced}/> : <div className="rounded-xl border border-gray-800 bg-gray-950 overflow-hidden">
+        {propertySearch && !selecting && !removeMode ? <SearchResults q={debounced} groupLocations/> : <div className="rounded-xl border border-gray-800 bg-gray-950 overflow-hidden">
           {isLoading ? <div className="flex items-center justify-center gap-2 py-10 text-gray-400"><Loader2 className="w-4 h-4 animate-spin" /> Loading locations…</div>
             : isError ? <p className="p-6 text-center text-amber-400">{error.message}</p>
             : <LocationSearchList locations={locations} index={index} query={q} isChecked={(l) => checked.has(l.id)} onPick={onPick} />}
