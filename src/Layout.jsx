@@ -100,7 +100,7 @@ const NavSection = ({ title, colorKey, items, currentPath, commsBadge = 0 }) => 
       <div className="space-y-0.5">
         {items.map((item) => {
           const Icon = item.icon;
-          const isActive = !item.external && currentPath === item.url;
+          const isActive = !item.external && (item.matchPrefix ? currentPath === item.url || currentPath.startsWith(item.url + "/") : currentPath === item.url);
           
           return (
             <div key={item.title}>
@@ -198,6 +198,7 @@ const getNavigationSections = () => {
       items: [
         { title: "Parts Tracker", url: createPageUrl("PartsTracker"), icon: Package },
         { title: "Inventory Planning", url: createPageUrl("StockReorder"), icon: Package },
+        { title: "Storage", url: "/storage", icon: Warehouse, matchPrefix: true },
       ],
     },
     {
@@ -330,7 +331,7 @@ const MobileOffCanvasMenu = ({ isOpen, onClose, navigationItems, currentPath, on
         <nav className="p-3 space-y-1">
           {navigationItems.filter(item => !item.divider).map((item) => {
             const Icon = item.icon;
-            const isActive = !item.external && currentPath === item.url;
+            const isActive = !item.external && (item.matchPrefix ? currentPath === item.url || currentPath.startsWith(item.url + "/") : currentPath === item.url);
             
             if (item.external) {
               return (

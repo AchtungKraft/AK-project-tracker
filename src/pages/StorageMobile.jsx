@@ -15,6 +15,7 @@ import PrintStickersDialog from "@/components/storageMobile/print/PrintStickersD
 import { useIsAdmin } from "@/lib/clientAccounts";
 
 /** Storage Mobile home: scan, find, capture, move. Loads only the user's recent totes. */
+const navClass = active => "rounded-lg border px-4 py-2 text-sm font-medium " + (active ? "bg-red-600 border-red-600 text-white" : "border-gray-700 text-gray-300 hover:bg-gray-800");
 export default function StorageMobile() {
   const [search, setSearch] = useState('');
   const q = useDebounced(search.trim(), 300);
@@ -31,7 +32,7 @@ export default function StorageMobile() {
   return (
     <StorageGate>
       <div className="mx-auto w-full max-w-6xl space-y-5 pb-4">
-        <div className="flex items-end justify-between">
+        <div className="flex flex-wrap items-end justify-between gap-2">
           <h1 className="text-2xl font-bold text-white">Storage</h1>
           <div className="flex items-center gap-3">
             {isAdmin && <Link to="/storage/deleted" className="text-xs text-gray-400 underline-offset-2 hover:underline">Recently Deleted</Link>}
@@ -39,9 +40,9 @@ export default function StorageMobile() {
           </div>
         </div>
         <nav className="flex flex-wrap gap-2">
-          <Link className="rounded border border-gray-700 px-4 py-2" to="/storage">Overview</Link>
-          <Link className="rounded border border-gray-700 px-4 py-2" to="/storage?view=totes">Totes / Boxes</Link>
-          <Link className="rounded border border-gray-700 px-4 py-2" to="/storage?view=contents">Contents</Link>
+          <Link className={navClass(!params.get("view"))} to="/storage">Overview</Link>
+          <Link className={navClass(params.get("view")==="totes")} to="/storage?view=totes">Totes / Boxes</Link>
+          <Link className={navClass(params.get("view")==="contents")} to="/storage?view=contents">Contents</Link>
           <Link className="rounded border border-gray-700 px-4 py-2" to="/storage/locations">Locations</Link>
         </nav>
         {params.get('view') === 'totes' ? <StorageBrowse locations={locations} /> : params.get('view') === 'contents' ? <ContentsBrowse projectId={params.get('project_id')||''} clientId={params.get('client_account_id')||''}/> : <>

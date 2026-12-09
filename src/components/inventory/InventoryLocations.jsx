@@ -875,7 +875,12 @@ export default function InventoryLocations({ onPartClick, urlLocationId }) {
                 ) : (
                   <div className="flex-1 flex flex-col items-center justify-center text-center px-8">
                     <Package className="w-12 h-12 text-gray-700 mb-3" />
-                    <h3 className="text-base font-semibold text-gray-300">Where is it in the shop?</h3>
+                    <h3 className="text-xl font-semibold text-white">Find what is stored in the shop</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5 w-full max-w-xl text-left">
+                      <Link to="/storage?view=totes" className="rounded-xl border border-gray-700 bg-gray-900 p-4 hover:border-red-500"><Package className="w-6 h-6 mb-2 text-red-300"/><div className="font-semibold text-white">Totes / Boxes</div><div className="text-sm text-gray-400">Browse containers and photo previews</div></Link>
+                      <Link to="/storage?view=contents" className="rounded-xl border border-gray-700 bg-gray-900 p-4 hover:border-red-500"><Search className="w-6 h-6 mb-2 text-red-300"/><div className="font-semibold text-white">Contents & Search</div><div className="text-sm text-gray-400">Find individual documented items</div></Link>
+                    </div>
+                    <Link to="/storage" className="mt-3 text-sm text-red-300 underline">Open Storage workspace</Link>
                     <p className="text-sm text-gray-500 mt-2 max-w-sm">Place stocked parts on a shelf, or photograph miscellaneous and client-owned items inside a box.</p>
                     <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
                       <Button onClick={() => openAssignLocation()} className="gap-2 bg-amber-600 hover:bg-amber-700"><MapPin className="w-4 h-4"/> Assign Stock Location</Button>
