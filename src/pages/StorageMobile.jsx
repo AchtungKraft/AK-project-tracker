@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import ContentsBrowse from "@/components/storageMobile/ContentsBrowse";
 import StorageBrowse from "@/components/storageMobile/StorageBrowse";
 import { Search, Package, Layers, MapPin } from "lucide-react";
@@ -17,10 +17,13 @@ import { useIsAdmin } from "@/lib/clientAccounts";
 /** Storage Mobile home: scan, find, capture, move. Loads only the user's recent totes. */
 const navClass = active => "rounded-lg border px-4 py-2 text-sm font-medium " + (active ? "bg-red-600 border-red-600 text-white" : "border-gray-700 text-gray-300 hover:bg-gray-800");
 export default function StorageMobile() {
-  const [search, setSearch] = useState('');
-  const q = useDebounced(search.trim(), 300);
+  const searchRef = useRef(null);
+
   const [scan, setScan] = useState(null); // null = closed, { act }
   const [params, setParams] = useSearchParams();
+  const search = params.get('q') || '';
+  const setSearch = value => setParams(prev => { const next = new URLSearchParams(prev); if(value) next.set('q',value); else next.delete('q'); return next; }, {replace:true});
+  const q = useDebounced(search.trim(), 300);
   const { data: locations = [] } = useLocationTree();
   const isAdmin = useIsAdmin();
   // ?print=new|reprint reopens the sticker dialog when returning from the print page.
@@ -50,21 +53,23 @@ export default function StorageMobile() {
           <label htmlFor="storage-home-search" className="text-sm font-semibold text-gray-300">Find totes, boxes and contents</label>
           <div className="relative">
             <Search className="absolute left-3 top-4 w-5 h-5 text-gray-500 pointer-events-none" />
-            <input id="storage-home-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, part, project, location or photo text" className="w-full h-12 rounded-xl bg-gray-900 border border-gray-700 pl-11 pr-3 text-base text-white" />
+            <input ref={searchRef} id="storage-home-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, part, project, location or photo text" className="w-full h-12 rounded-xl bg-gray-900 border border-gray-700 pl-11 pr-3 text-base text-white" />
           </div>
           {search.trim().length > 0 && <SearchResults q={q} />}
         </section>
+        {!search.trim() && <>
         <div className="grid gap-3 sm:grid-cols-3">
           {[{url:"/storage?view=totes",title:"Totes / Boxes",desc:"Browse containers and photos",Icon:Package},{url:"/storage?view=contents",title:"Contents",desc:"Find individual documented items",Icon:Layers},{url:"/storage/locations",title:"Locations",desc:"Explore shelves and storage areas",Icon:MapPin}].map(({url,title,desc,Icon})=><Link key={url} to={url} className="rounded-xl border border-gray-700 bg-gray-900/70 p-4 hover:border-red-500 flex items-center gap-3"><Icon className="w-6 h-6 shrink-0 text-red-300"/><div><div className="font-semibold text-white">{title}</div><div className="text-xs text-gray-400">{desc}</div></div></Link>)}
         </div>
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <section className="space-y-3 min-w-0">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-400">Shop actions</h2>
-            <StorageHomeActions onScan={(act) => setScan({ act })} onPrint={() => setPrinting('new')} />
+            <StorageHomeActions onFind={() => { searchRef.current?.focus(); searchRef.current?.scrollIntoView({block:"nearest"}); }} onScan={(act) => setScan({ act })} onPrint={() => setPrinting('new')} />
             <UnassignedShortcut locations={locations} />
           </section>
-          <section className="min-w-0"><RecentTotes compact /></section>
+          <section className="min-w-0"><RecentTotes compact limit={4} /></section>
         </div>
+        </>}
         </>}
       </div>
       {scan && <ToteScanner act={scan.act} onClose={() => setScan(null)} />}
