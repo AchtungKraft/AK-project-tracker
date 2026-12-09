@@ -19,6 +19,9 @@ export default function ToteContentsView({ tote, onOpenItem }) {
   const [view, setView] = useLocalPreference('ak_storage_contents_view', 'grid', ['grid', 'list']);
   const query = useToteContents(tote.id);
   const { items } = query;
+  const [search, setSearch] = useState("");
+  const term = search.trim().toLowerCase();
+  const visibleItems = useMemo(() => term ? items.filter(i => [i.name,i.part_name,i.part_number,i.description,i.notes,i.ocr_text,i.cover?.ocr_text,i.cover?.caption].filter(v=>typeof v==="string").some(v=>v.toLowerCase().includes(term))) : items, [items,term]);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
   const [viewer, setViewer] = useState(null);
@@ -53,8 +56,12 @@ export default function ToteContentsView({ tote, onOpenItem }) {
 
   return (
     <div className="space-y-2">
-      <ContentsToolbar counts={query.counts} view={view} onView={setView} selecting={selecting} onSelect={() => setSelecting(true)} />
-      <ContentsCollection query={query} view={view} selecting={selecting} selected={selected} onOpen={open} onToggle={toggle} />
+      <ContentsToolbar counts={query.counts} view={view} onView={setView} selecting={selecting} onSelect={() => {setSearch("");setSelecting(true);}} />
+      <div className="space-y-1">
+        <input type="search" aria-label="Search within tote" placeholder="Search loaded contents by name or part" value={search} disabled={selecting} onChange={e=>setSearch(e.target.value)} className="w-full min-w-0 rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-white"/>
+        {term && <p role="status" className="text-xs text-gray-400">{visibleItems.length} matches in {items.length} loaded items{query.hasNextPage ? " · Load more to search remaining items" : ""}</p>}
+      </div>
+      <ContentsCollection query={{...query,items:visibleItems,searchActive:!!term,loadedCount:items.length}} view={view} selecting={selecting} selected={selected} onOpen={open} onToggle={toggle} />
       {selecting && (
         <SelectionToolbar count={selected.size} loaded={items.length} total={query.total ?? items.length} scopeLabel="contents"
           onSelectAll={() => setSelected(new Set(items.map(itemKey)))} onClear={() => setSelected(new Set())} onCancel={endSelect}

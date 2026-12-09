@@ -8,7 +8,7 @@ const GRID = "grid gap-1.5 grid-cols-[repeat(auto-fill,minmax(104px,1fr))] sm:gr
 
 /** Grid or list of tote contents with loading, empty, error and Load More states. */
 export default function ContentsCollection({ query, view, selecting, selected, onOpen, onToggle }) {
-  const { items, isLoading, isError, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage, total } = query;
+  const { items, isLoading, isError, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage, total, searchActive, loadedCount } = query;
   if (isLoading) {
     return <div className={GRID}>{Array.from({ length: 9 }, (_, i) => <div key={i} className="aspect-square rounded-lg bg-gray-800/60 animate-pulse" />)}</div>;
   }
@@ -20,13 +20,14 @@ export default function ContentsCollection({ query, view, selecting, selected, o
       </div>
     );
   }
-  if (!items.length) {
+  if (!items.length && !searchActive) {
     return <p className="rounded-lg border border-dashed border-gray-800 p-6 text-center text-sm text-gray-500">Nothing documented in this tote yet. Tap Capture to start.</p>;
   }
   const Item = view === 'list' ? ContentRow : ContentCard;
-  const remaining = (total ?? items.length) - items.length;
+  const remaining = (total ?? items.length) - (loadedCount ?? items.length);
   return (
     <div className="space-y-3">
+      {searchActive && !items.length && <p className="p-4 text-center text-sm text-gray-400">No matches in loaded contents.</p>}
       <div className={view === 'list' ? "space-y-1.5" : GRID}>
         {items.map((i) => <Item key={itemKey(i)} item={i} selecting={selecting} selected={selected.has(itemKey(i))} onOpen={onOpen} onToggle={onToggle} onBroken={query.refreshLinks} />)}
       </div>

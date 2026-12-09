@@ -42,7 +42,7 @@ export default function StorageLocations() {
           <h1 className="flex-1 text-2xl font-bold text-white">Manage Locations</h1>
           {!selecting && <Button onClick={() => setCreating(true)} className="h-11 gap-1"><Plus className="w-4 h-4" /> New Location</Button>}
         </div>
-        <nav className="flex flex-wrap gap-2 text-sm">{[["/storage","Overview"],["/storage?view=totes","Totes / Boxes"],["/storage?view=contents","Contents"]].map(([url,label])=><Link key={url} to={url} className="rounded-lg border border-gray-700 px-4 py-2">{label}</Link>)}<span className="rounded-lg bg-red-600 px-4 py-2 text-white">Locations</span></nav>
+        <nav className="flex flex-wrap gap-2 text-sm">{[["/storage","Overview"],["/storage?view=totes","Totes / Boxes"],["/storage?view=contents","Contents"]].map(([url,label])=><Link key={url} to={url+(propertySearch&&q?(url.includes("?")?"&":"?")+"q="+encodeURIComponent(q):"")} className="rounded-lg border border-gray-700 px-4 py-2">{label}</Link>)}<span className="rounded-lg bg-red-600 px-4 py-2 text-white">Locations</span></nav>
         <p className="text-sm text-gray-400">Browse physical locations or find where stored property is located.</p>
         {!selecting && !removeMode && <div className="flex gap-2"><button className={"rounded border px-3 py-2 "+(!propertySearch?"bg-red-600":"border-gray-700")} onClick={()=>{setPropertySearch(false);setQ("");}}>Location names</button><button className={"rounded border px-3 py-2 "+(propertySearch?"bg-red-600":"border-gray-700")} onClick={()=>setPropertySearch(true)}>Find stored property</button></div>}
         <div className="relative">
@@ -63,8 +63,8 @@ export default function StorageLocations() {
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-x-5">
-            <button type="button" onClick={() => setSelecting(true)} className="flex items-center gap-2 text-sm text-gray-300 py-1"><Printer className="w-4 h-4" /> Select stickers to print</button>
-            <button type="button" onClick={() => setRemoveMode(true)} className="flex items-center gap-2 text-sm text-gray-300 py-1"><Trash2 className="w-4 h-4" /> Remove a location</button>
+            <button type="button" onClick={() => {setQ("");setPropertySearch(false);setSelecting(true);}} className="flex items-center gap-2 text-sm text-gray-300 py-1"><Printer className="w-4 h-4" /> Select stickers to print</button>
+            <button type="button" onClick={() => {setQ("");setPropertySearch(false);setRemoveMode(true);}} className="flex items-center gap-2 text-sm text-gray-300 py-1"><Trash2 className="w-4 h-4" /> Remove a location</button>
           </div>
         )}
         {!selecting && !removeMode && <UnassignedShortcut locations={locations} />}
