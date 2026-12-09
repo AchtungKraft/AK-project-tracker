@@ -8,10 +8,10 @@ import ToteRow from "./ToteRow";
 import PhotoTextMatch from "./PhotoTextMatch";
 
 /** Paged server-side tote search (20 per page). */
-export default function SearchResults({ q, act, groupLocations = false }) {
+export default function SearchResults({ q, act, groupLocations = false, locationId = "" }) {
   const query = useInfiniteQuery({
-    queryKey: ['storageMobileSearch', q],
-    queryFn: ({ pageParam }) => storageMobile('search', { q, page: pageParam }),
+    queryKey: ['storageMobileSearch', q, locationId],
+    queryFn: ({ pageParam }) => storageMobile('search', { q, page: pageParam, location_id: locationId }),
     initialPageParam: 0,
     getNextPageParam: (last) => (last.has_more ? last.page + 1 : undefined),
     enabled: q.length >= 2,

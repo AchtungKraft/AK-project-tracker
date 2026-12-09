@@ -246,7 +246,7 @@ Deno.serve(async (req) => {
       const q = typeof body.q === 'string' ? body.q.trim().slice(0, 80) : '';
       if (q.length < 2) return reply({ success: true, results: [], total: 0, page: 0, has_more: false });
       const page = Number.isInteger(body.page) && body.page >= 0 && body.page < 50 ? body.page : 0;
-      return reply({ success: true, ...(await search(db, q, page)) });
+      return reply({ success: true, ...(await search(db, q, page, HEX.test(String(body.location_id || "")) ? {location_id:body.location_id} : {})) });
     }
     if (action === 'browse_contents') {
       const page = Number.isInteger(body.page) && body.page >= 0 ? Math.min(body.page, 10000) : 0;
@@ -265,6 +265,11 @@ Deno.serve(async (req) => {
         if (parts.length) criteria.$or.push({ catalog_part_id: { $in: parts.map(p => p.id) } });
         const itemIds = textHits.map(h => h.item_id).filter(Boolean);
         if (itemIds.length) criteria.$or.push({ id: { $in: itemIds } });
+      }
+      if (HEX.test(String(body.location_id || ''))) {
+        const scoped = (await db.entities.StorageContainer.filter({location_id:body.location_id}, '-updated_date', 10000)).filter(live);
+        const locationCriteria = { $or: [{container_id:{$in:scoped.map(c=>c.id)}}, {container_id:null,location_id:body.location_id}, {container_id:'',location_id:body.location_id}] };
+        if(criteria.$or){criteria.$and=[{$or:criteria.$or},locationCriteria];delete criteria.$or;}else Object.assign(criteria,locationCriteria);
       }
       const found = await db.entities.StoredProperty.filter(criteria, '-updated_date', PAGE + 1, page * PAGE);
       const items = found.slice(0, PAGE);

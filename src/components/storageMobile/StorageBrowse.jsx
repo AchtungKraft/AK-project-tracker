@@ -10,7 +10,8 @@ export default function StorageBrowse({ locations = [], fixedLocationId = "" }) 
   const [localSearch,setLocalSearch]=useState("");
   const search=fixedLocationId?localSearch:params.get("q")||"";
   const setSearch=value=>fixedLocationId?setLocalSearch(value):setParams(prev=>{const next=new URLSearchParams(prev);if(value)next.set("q",value);else next.delete("q");return next;},{replace:true});
-  const [selectedLocation, setLocation] = useState("");
+  const selectedLocation=params.get("location_id")||"";
+  const setLocation=value=>setParams(prev=>{const next=new URLSearchParams(prev);if(value)next.set("location_id",value);else next.delete("location_id");return next;},{replace:true});
   const location = fixedLocationId || selectedLocation;
   const [cards, setCards] = useState(true);
   const q = useDebounced(search.trim(), 300);

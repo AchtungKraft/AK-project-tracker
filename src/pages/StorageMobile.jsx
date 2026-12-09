@@ -23,7 +23,7 @@ export default function StorageMobile() {
   const [params, setParams] = useSearchParams();
   const search = params.get('q') || '';
   const setSearch = value => setParams(prev => { const next = new URLSearchParams(prev); if(value) next.set('q',value); else next.delete('q'); return next; }, {replace:true});
-  const tabUrl = view => "/storage?" + new URLSearchParams({... (view ? {view} : {}), ...(search ? {q:search} : {})}).toString();
+  const tabUrl = view => {const next=new URLSearchParams(params);next.delete("print");if(view)next.set("view",view);else next.delete("view");return "/storage?"+next.toString();};
   const q = useDebounced(search.trim(), 300);
   const { data: locations = [] } = useLocationTree();
   const isAdmin = useIsAdmin();
@@ -49,14 +49,15 @@ export default function StorageMobile() {
           <Link className={navClass(params.get("view")==="contents")} to={tabUrl("contents")}>Contents</Link>
           <Link className="rounded border border-gray-700 px-4 py-2" to={"/storage/locations"+(search?"?q="+encodeURIComponent(search):"")}>Locations</Link>
         </nav>
-        {params.get('view') === 'totes' ? <StorageBrowse locations={locations} /> : params.get('view') === 'contents' ? <ContentsBrowse projectId={params.get('project_id')||''} clientId={params.get('client_account_id')||''}/> : <>
+        {params.get('view') === 'totes' ? <StorageBrowse locations={locations} /> : params.get('view') === 'contents' ? <ContentsBrowse locations={locations} projectId={params.get('project_id')||''} clientId={params.get('client_account_id')||''}/> : <>
         <section className="space-y-3">
           <label htmlFor="storage-home-search" className="text-sm font-semibold text-gray-300">Find totes, boxes and contents</label>
           <div className="relative">
             <Search className="absolute left-3 top-4 w-5 h-5 text-gray-500 pointer-events-none" />
             <input ref={searchRef} id="storage-home-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, part, project, location or photo text" className="w-full h-12 rounded-xl bg-gray-900 border border-gray-700 pl-11 pr-3 text-base text-white" />
           </div>
-          {search.trim().length > 0 && <SearchResults q={q} />}
+          <select aria-label="Physical location" value={params.get("location_id")||""} onChange={e=>setParams(prev=>{const next=new URLSearchParams(prev);if(e.target.value)next.set("location_id",e.target.value);else next.delete("location_id");return next;},{replace:true})} className="max-w-full rounded border border-gray-700 bg-gray-900 p-3 text-white"><option value="">All locations</option>{locations.filter(l=>l.active!==false&&!l.removal_state).map(l=><option key={l.id} value={l.id}>{l.location_area}</option>)}</select>
+          {search.trim().length > 0 && <SearchResults q={q} locationId={params.get("location_id")||""} />}
         </section>
         {!search.trim() && <>
         <div className="grid gap-3 sm:grid-cols-3">
