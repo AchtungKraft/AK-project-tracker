@@ -58,9 +58,9 @@ export default function StorageMobile() {
             <input ref={searchRef} id="storage-home-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, part, project, location or photo text" className="w-full h-12 rounded-xl bg-gray-900 border border-gray-700 pl-11 pr-3 text-base text-white" />
           </div>
           <LocationFilter locations={locations} value={params.get("location_id")||""} onChange={value=>setParams(prev=>{const next=new URLSearchParams(prev);if(value)next.set("location_id",value);else next.delete("location_id");return next;},{replace:true})}/>
-          {search.trim().length > 0 && <UnifiedStorageSearch q={q} locationId={params.get("location_id")||""} />}
+          {(search.trim().length > 0 || params.get("location_id")) && <UnifiedStorageSearch q={q} locationId={params.get("location_id")||""} />}
         </section>
-        {!search.trim() && <>
+        {!search.trim() && !params.get("location_id") && <>
         <div className="grid gap-3 sm:grid-cols-3">
           {[{url:"/storage?view=totes",title:"Totes / Boxes",desc:"Browse containers and photos",Icon:Package},{url:"/storage?view=contents",title:"Contents",desc:"Find individual documented items",Icon:Layers},{url:"/storage/locations",title:"Locations",desc:"Explore shelves and storage areas",Icon:MapPin}].map(({url,title,desc,Icon})=><Link key={url} to={url} className="rounded-xl border border-gray-700 bg-gray-900/70 p-4 hover:border-red-500 flex items-center gap-3"><Icon className="w-6 h-6 shrink-0 text-red-300"/><div><div className="font-semibold text-white">{title}</div><div className="text-xs text-gray-400">{desc}</div></div></Link>)}
         </div>
