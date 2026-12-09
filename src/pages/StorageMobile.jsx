@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ContentsBrowse from "@/components/storageMobile/ContentsBrowse";
 import StorageBrowse from "@/components/storageMobile/StorageBrowse";
 import { Search } from "lucide-react";
 import SearchResults from "@/components/storageMobile/SearchResults";
@@ -40,9 +41,10 @@ export default function StorageMobile() {
         <nav className="flex flex-wrap gap-2">
           <Link className="rounded border border-gray-700 px-4 py-2" to="/storage">Overview</Link>
           <Link className="rounded border border-gray-700 px-4 py-2" to="/storage?view=totes">Totes / Boxes</Link>
+          <Link className="rounded border border-gray-700 px-4 py-2" to="/storage?view=contents">Contents</Link>
           <Link className="rounded border border-gray-700 px-4 py-2" to="/storage/locations">Locations</Link>
         </nav>
-        {params.get('view') === 'totes' ? <StorageBrowse locations={locations} /> : <>
+        {params.get('view') === 'totes' ? <StorageBrowse locations={locations} /> : params.get('view') === 'contents' ? <ContentsBrowse projectId={params.get('project_id')||''} clientId={params.get('client_account_id')||''}/> : <>
         <section className="space-y-3">
           <label htmlFor="storage-home-search" className="text-sm font-semibold text-gray-300">Find totes, boxes and contents</label>
           <div className="relative">

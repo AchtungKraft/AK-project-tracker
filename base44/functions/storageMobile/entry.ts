@@ -248,11 +248,57 @@ Deno.serve(async (req) => {
       const page = Number.isInteger(body.page) && body.page >= 0 && body.page < 50 ? body.page : 0;
       return reply({ success: true, ...(await search(db, q, page)) });
     }
+    if (action === 'browse_contents') {
+      const page = Number.isInteger(body.page) && body.page >= 0 ? Math.min(body.page, 10000) : 0;
+      const q = typeof body.q === 'string' ? body.q.trim().slice(0, 80) : '';
+      const rx = { $regex: escRx(q), $options: 'i' };
+      const criteria: Record<string, any> = { status: 'in_storage' };
+      if (HEX.test(String(body.project_id || ''))) criteria.project_id = body.project_id;
+      if (HEX.test(String(body.client_account_id || ''))) criteria.client_account_id = body.client_account_id;
+      if (['client','ak','third_party','unknown'].includes(body.ownership_type)) criteria.ownership_type = body.ownership_type;
+      if (q) {
+        const [parts, textHits] = await Promise.all([
+          db.entities.Part.filter({ $or: [{ part_name: rx }, { vendor_part_number: rx }] }, 'part_name', 100),
+          searchPhotoText(db, q),
+        ]);
+        criteria.$or = [{ name: rx }, { description: rx }, { notes: rx }];
+        if (parts.length) criteria.$or.push({ catalog_part_id: { $in: parts.map(p => p.id) } });
+        const itemIds = textHits.map(h => h.item_id).filter(Boolean);
+        if (itemIds.length) criteria.$or.push({ id: { $in: itemIds } });
+      }
+      const found = await db.entities.StoredProperty.filter(criteria, '-updated_date', PAGE + 1, page * PAGE);
+      const items = found.slice(0, PAGE);
+      const ids = [...new Set(items.map(i => i.container_id).filter(Boolean))];
+      const containers = ids.length ? (await db.entities.StorageContainer.filter({ id: { $in: ids } })).filter(live) : [];
+      const summaries = await summarize(db, containers);
+      const byId = new Map(summaries.map(c => [c.id, c]));
+      const clientIds = [...new Set(items.map(i => i.client_account_id).filter(Boolean))];
+      const projectIds = [...new Set(items.map(i => i.project_id).filter(Boolean))];
+      const [clients, projects, locations] = await Promise.all([
+        clientIds.length ? db.entities.ClientAccount.filter({ id: { $in: clientIds } }) : [],
+        projectIds.length ? db.entities.Project.filter({ id: { $in: projectIds } }) : [],
+        db.entities.Location.list('sort_order', 2000),
+      ]);
+      const results = await Promise.all(items.filter(i => !i.container_id || byId.has(i.container_id)).map(async i => {
+        const photos = await db.entities.StoredPropertyPhoto.filter({ stored_property_id: i.id, archived: false }, '-created_date', 5);
+        const photo = photos.find(p => p.thumbnail_uri);
+        const thumb = photo ? await db.integrations.Core.CreateFileSignedUrl({ file_uri: photo.thumbnail_uri, expires_in: 3600 }).then(s => s.signed_url).catch(() => null) : null;
+        const tote = byId.get(i.container_id);
+        return { id: i.id, name: i.name, description: i.description, ownership_type: i.ownership_type,
+          client_name: clients.find(c => c.id === i.client_account_id)?.name || null,
+          project_name: projects.find(p => p.id === i.project_id)?.name || null,
+          quantity: i.quantity_known ? i.quantity : null, catalog_identified: !!i.catalog_part_id,
+          tote, location_id: tote?.location_id || i.location_id,
+          location_name: locations.find(l => l.id === i.location_id && l.active !== false)?.location_area || null,
+          thumb };
+      }));
+      return reply({ success: true, results, page, has_more: found.length > PAGE });
+    }
     if (action === 'browse') {
       const page = Number.isInteger(body.page) && body.page >= 0 ? Math.min(body.page, 10000) : 0;
       const q = typeof body.q === 'string' ? body.q.trim().slice(0, 80) : '';
       const rx = { $regex: escRx(q), $options: 'i' };
-      const criteria = { active: { $ne: false }, status: { $ne: 'archived' } };
+      const criteria: Record<string, any> = { active: { $ne: false }, status: { $ne: 'archived' } };
       if (HEX.test(String(body.location_id || ''))) criteria.location_id = body.location_id;
       if (HEX.test(String(body.project_id || ''))) criteria.project_id = body.project_id;
       if (HEX.test(String(body.client_account_id || ''))) criteria.client_account_id = body.client_account_id;
