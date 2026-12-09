@@ -48,6 +48,7 @@ export default function ClientAccountDetail() {
           </div>
         )}
       </div>
+      {isAdmin && <Button variant="outline" asChild><Link to={"/storage?view=contents&client_account_id="+encodeURIComponent(account.id)}>Browse client-owned storage contents</Link></Button>}
       {(details.length > 0 || account.notes) && (
         <div className="rounded-lg border border-gray-800 bg-gray-900/60 p-4 space-y-2 text-sm">
           {details.map(([k, v]) => <p key={k}><span className="text-gray-400">{k}: </span><span className="text-white">{v}</span></p>)}

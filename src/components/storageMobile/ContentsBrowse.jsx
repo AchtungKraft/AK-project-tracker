@@ -12,6 +12,7 @@ export default function ContentsBrowse({projectId="",clientId=""}) {
   const rows=[...new Map((query.data?.pages.flatMap(p=>p.results)||[]).map(r=>[r.id,r])).values()];
   return <section className="space-y-3">
     <div className="flex flex-wrap gap-2"><input aria-label="Search contents" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Item, description, part number or photo text" className="min-w-0 flex-1 rounded border border-gray-700 bg-gray-900 p-3 text-white"/><select aria-label="Ownership" value={owner} onChange={e=>setOwner(e.target.value)} className="rounded border border-gray-700 bg-gray-900 p-3 text-white"><option value="">All ownership</option><option value="client">Client-owned</option><option value="ak">AK-owned</option><option value="third_party">Third party</option><option value="unknown">Unknown</option></select></div>
+    {(projectId||clientId)&&<div className="flex items-center gap-2 text-sm text-blue-300"><span>{projectId?"Filtered to selected project":"Filtered to selected client owner"}</span><Link className="underline" to="/storage?view=contents">Clear filter</Link></div>}
     <p className="text-xs text-gray-400">Documented property, not available inventory. For unsorted photo matches use Overview search.</p>
     {query.isLoading&&<p>Loading contents…</p>}{query.isError&&<p role="alert">{query.error.message} <button onClick={()=>query.refetch()}>Retry</button></p>}
     {query.isSuccess&&!rows.length&&<p>No matching items on loaded pages.</p>}

@@ -430,6 +430,7 @@ export default function ProjectDetail() {
           </TabsContent>
 
           <TabsContent value="storage" className={isMobile ? 'mt-3' : 'mt-6'}>
+            <Button variant="outline" className="mb-3" onClick={() => navigate("/storage?view=contents&project_id="+encodeURIComponent(projectId))}>Browse documented project contents</Button>
             <ProjectStorageView projectId={projectId} projectName={project?.name} />
           </TabsContent>
 
