@@ -23,6 +23,7 @@ export default function StorageMobile() {
   const [params, setParams] = useSearchParams();
   const search = params.get('q') || '';
   const setSearch = value => setParams(prev => { const next = new URLSearchParams(prev); if(value) next.set('q',value); else next.delete('q'); return next; }, {replace:true});
+  const tabUrl = view => "/storage?" + new URLSearchParams({... (view ? {view} : {}), ...(search ? {q:search} : {})}).toString();
   const q = useDebounced(search.trim(), 300);
   const { data: locations = [] } = useLocationTree();
   const isAdmin = useIsAdmin();
@@ -43,9 +44,9 @@ export default function StorageMobile() {
           </div>
         </div>
         <nav className="flex flex-wrap gap-2">
-          <Link className={navClass(!params.get("view"))} to="/storage">Overview</Link>
-          <Link className={navClass(params.get("view")==="totes")} to="/storage?view=totes">Totes / Boxes</Link>
-          <Link className={navClass(params.get("view")==="contents")} to="/storage?view=contents">Contents</Link>
+          <Link className={navClass(!params.get("view"))} to={tabUrl("")}>Overview</Link>
+          <Link className={navClass(params.get("view")==="totes")} to={tabUrl("totes")}>Totes / Boxes</Link>
+          <Link className={navClass(params.get("view")==="contents")} to={tabUrl("contents")}>Contents</Link>
           <Link className="rounded border border-gray-700 px-4 py-2" to="/storage/locations">Locations</Link>
         </nav>
         {params.get('view') === 'totes' ? <StorageBrowse locations={locations} /> : params.get('view') === 'contents' ? <ContentsBrowse projectId={params.get('project_id')||''} clientId={params.get('client_account_id')||''}/> : <>

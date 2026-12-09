@@ -139,7 +139,7 @@ async function searchPhotoText(db, q) {
   }).filter(Boolean);
 }
 
-async function search(db, q, page) {
+async function search(db, q, page, scope = {}) {
   const rx = { $regex: escRx(q), $options: 'i' };
   const [direct, clients, projects, locations, contents, parts] = await Promise.all([
     db.entities.StorageContainer.filter({ $or: [{ name: rx }, { short_code: rx }, { description: rx }] }, '-updated_date', 200),
@@ -197,7 +197,7 @@ async function search(db, q, page) {
   const known = new Map([...direct, ...related].map((c) => [c.id, c]));
   const missing = [...hits.keys()].filter((id) => !known.has(id));
   if (missing.length) (await db.entities.StorageContainer.filter({ id: { $in: missing } })).forEach((c) => known.set(c.id, c));
-  const ranked = [...hits.entries()].filter(([id]) => live(known.get(id)))
+  const ranked = [...hits.entries()].filter(([id]) => live(known.get(id)) && Object.entries(scope).every(([key,value]) => known.get(id)[key] === value))
     .sort((a, b) => b[1].score - a[1].score || String(known.get(a[0]).name).localeCompare(String(known.get(b[0]).name)));
   const slice = ranked.slice(page * PAGE, page * PAGE + PAGE);
   const rows = await summarize(db, slice.map(([id]) => known.get(id)));
@@ -302,10 +302,10 @@ Deno.serve(async (req) => {
       if (HEX.test(String(body.location_id || ''))) criteria.location_id = body.location_id;
       if (HEX.test(String(body.project_id || ''))) criteria.project_id = body.project_id;
       if (HEX.test(String(body.client_account_id || ''))) criteria.client_account_id = body.client_account_id;
-      if (q) criteria.$or = [{ name: rx }, { short_code: rx }, { description: rx }];
-      const found = await db.entities.StorageContainer.filter(criteria, '-updated_date', PAGE + 1, page * PAGE);
-      const containers = found.slice(0, PAGE).filter(live);
-      const rows = await summarize(db, containers);
+      const scope = Object.fromEntries(Object.entries(criteria).filter(([key]) => ['location_id','project_id','client_account_id'].includes(key)));
+      const matched = q.length >= 2 ? await search(db, q, page, scope) : null;
+      const found = matched ? [] : await db.entities.StorageContainer.filter({...criteria, ...(q ? {$or:[{name:rx},{short_code:rx},{description:rx}]} : {})}, '-updated_date', PAGE + 1, page * PAGE);
+      const rows = matched ? matched.results : await summarize(db, found.slice(0, PAGE).filter(live));
       const results = await Promise.all(rows.map(async (row) => {
         const [items, photos] = await Promise.all([
           db.entities.StoredProperty.filter({ container_id: row.id, status: 'in_storage' }, '-updated_date', 6),
@@ -315,7 +315,7 @@ Deno.serve(async (req) => {
           db.integrations.Core.CreateFileSignedUrl({ file_uri: p.thumbnail_uri, expires_in: 3600 }).then(s => s.signed_url).catch(() => null)));
         return { ...row, contents_preview: items.map(i => i.name), thumbs: thumbs.filter(Boolean), preview_has_more: items.length === 6 };
       }));
-      return reply({ success: true, results, page, has_more: found.length > PAGE });
+      return reply({ success: true, results, page, has_more: matched ? matched.has_more : found.length > PAGE });
     }
     if (action === 'container_counts') {
       // Lightweight per-tote counts for location listings. Reads record ids only, never images.

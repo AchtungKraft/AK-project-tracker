@@ -32,12 +32,14 @@ export default function StorageLocations() {
 
   return (
     <StorageGate>
-      <div className="mx-auto w-full max-w-xl space-y-3 pb-24">
+      <div className="mx-auto w-full max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-7 pb-24">
         <div className="flex items-center gap-2">
           <Link to="/storage" aria-label="Back to Storage" className="h-11 w-11 -ml-2 flex items-center justify-center text-gray-300"><ArrowLeft className="w-5 h-5" /></Link>
           <h1 className="flex-1 text-2xl font-bold text-white">Manage Locations</h1>
           {!selecting && <Button onClick={() => setCreating(true)} className="h-11 gap-1"><Plus className="w-4 h-4" /> New Location</Button>}
         </div>
+        <nav className="flex flex-wrap gap-2 text-sm">{[["/storage","Overview"],["/storage?view=totes","Totes / Boxes"],["/storage?view=contents","Contents"]].map(([url,label])=><Link key={url} to={url} className="rounded-lg border border-gray-700 px-4 py-2">{label}</Link>)}<span className="rounded-lg bg-red-600 px-4 py-2 text-white">Locations</span></nav>
+        <p className="text-sm text-gray-400">Search physical location names and paths. To find stored items, use Contents or Overview.</p>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500 pointer-events-none" />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or path" autoComplete="off"
