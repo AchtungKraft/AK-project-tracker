@@ -12,7 +12,7 @@ export const STICKER_PRINT_VERSION = 'PDF-v4 · Halftone 35%';
  * Save all hand iOS this same File object (same bytes).
  */
 export async function buildStickerPdf(labels, fileName) {
-  const pdf = new jsPDF({ unit: 'in', format: 'letter', orientation: 'portrait' });
+  const pdf = new jsPDF({ unit: 'in', format: 'letter', orientation: 'portrait', compress: true });
   pdf.setProperties({ title: fileName, creator: `AK Projects ${STICKER_PRINT_VERSION}` });
   paginate(labels).forEach((page, p) => {
     if (p) pdf.addPage('letter', 'portrait');

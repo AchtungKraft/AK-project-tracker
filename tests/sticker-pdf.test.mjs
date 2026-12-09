@@ -1,6 +1,7 @@
 // Canonical sticker PDF: builds the exact document the print page builds, from existing label
 // identities (no new numbers), and checks the drawing operations that carry the design.
 import assert from 'node:assert/strict';
+import { inflateSync } from 'node:zlib';
 import { test } from 'node:test';
 import { buildSync } from 'esbuild';
 import { writeFileSync } from 'node:fs';
@@ -23,7 +24,8 @@ const labels = [
 const file = await M.buildStickerPdf(labels, 'AK-stickers-26_TOTE_000025.pdf');
 const bytes = Buffer.from(await file.arrayBuffer());
 writeFileSync('/tmp/ak-stickers.pdf', bytes);
-const s = bytes.toString('latin1');
+const raw = bytes.toString('latin1');
+const s = raw.replace(/(<<[^<>]*\/FlateDecode[^<>]*>>\s*stream\r?\n)([\s\S]*?)(\r?\nendstream)/g, (_, head, data, end) => head + inflateSync(Buffer.from(data, 'latin1')).toString('latin1') + end);
 
 test('real PDF file, one US Letter page', () => {
   assert.equal(file.type, 'application/pdf');
