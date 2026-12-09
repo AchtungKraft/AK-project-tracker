@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { Search } from "lucide-react";
+import SearchResults from "@/components/storageMobile/SearchResults";
+import { useDebounced } from "@/components/storageMobile/useDebounced";
 import { Link, useSearchParams } from "react-router-dom";
 import StorageGate from "@/components/storageMobile/StorageGate";
 import StorageHomeActions from "@/components/storageMobile/StorageHomeActions";
@@ -11,6 +14,8 @@ import { useIsAdmin } from "@/lib/clientAccounts";
 
 /** Storage Mobile home: scan, find, capture, move. Loads only the user's recent totes. */
 export default function StorageMobile() {
+  const [search, setSearch] = useState('');
+  const q = useDebounced(search.trim(), 300);
   const [scan, setScan] = useState(null); // null = closed, { act }
   const [params, setParams] = useSearchParams();
   const { data: locations = [] } = useLocationTree();
@@ -23,7 +28,7 @@ export default function StorageMobile() {
   };
   return (
     <StorageGate>
-      <div className="mx-auto w-full max-w-xl space-y-5 pb-4">
+      <div className="mx-auto w-full max-w-6xl space-y-5 pb-4">
         <div className="flex items-end justify-between">
           <h1 className="text-2xl font-bold text-white">Storage</h1>
           <div className="flex items-center gap-3">
@@ -31,9 +36,22 @@ export default function StorageMobile() {
             <Link to="/partstracker?tab=locations" className="text-xs text-gray-400 underline-offset-2 hover:underline">Full Locations</Link>
           </div>
         </div>
-        <StorageHomeActions onScan={(act) => setScan({ act })} onPrint={() => setPrinting('new')} />
-        <UnassignedShortcut locations={locations} />
-        <RecentTotes />
+        <section className="space-y-3">
+          <label htmlFor="storage-home-search" className="text-sm font-semibold text-gray-300">Find totes, boxes and contents</label>
+          <div className="relative">
+            <Search className="absolute left-3 top-4 w-5 h-5 text-gray-500 pointer-events-none" />
+            <input id="storage-home-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, part, project, location or photo text" className="w-full h-12 rounded-xl bg-gray-900 border border-gray-700 pl-11 pr-3 text-base text-white" />
+          </div>
+          {search.trim().length > 0 && <SearchResults q={q} />}
+        </section>
+        <div className="grid gap-5 lg:grid-cols-2">
+          <section className="space-y-3 min-w-0">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-400">Shop actions</h2>
+            <StorageHomeActions onScan={(act) => setScan({ act })} onPrint={() => setPrinting('new')} />
+            <UnassignedShortcut locations={locations} />
+          </section>
+          <section className="min-w-0"><RecentTotes /></section>
+        </div>
       </div>
       {scan && <ToteScanner act={scan.act} onClose={() => setScan(null)} />}
       {printing && <PrintStickersDialog initialMode={printing === 'reprint' ? 'reprint' : 'new'} restore={!!params.get('print')} onClose={closePrint} />}
