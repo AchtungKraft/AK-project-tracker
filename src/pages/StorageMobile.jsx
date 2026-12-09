@@ -1,4 +1,5 @@
 import { useState } from "react";
+import StorageBrowse from "@/components/storageMobile/StorageBrowse";
 import { Search } from "lucide-react";
 import SearchResults from "@/components/storageMobile/SearchResults";
 import { useDebounced } from "@/components/storageMobile/useDebounced";
@@ -36,6 +37,12 @@ export default function StorageMobile() {
             <Link to="/partstracker?tab=locations" className="text-xs text-gray-400 underline-offset-2 hover:underline">Full Locations</Link>
           </div>
         </div>
+        <nav className="flex flex-wrap gap-2">
+          <Link className="rounded border border-gray-700 px-4 py-2" to="/storage">Overview</Link>
+          <Link className="rounded border border-gray-700 px-4 py-2" to="/storage?view=totes">Totes / Boxes</Link>
+          <Link className="rounded border border-gray-700 px-4 py-2" to="/storage/locations">Locations</Link>
+        </nav>
+        {params.get('view') === 'totes' ? <StorageBrowse locations={locations} /> : <>
         <section className="space-y-3">
           <label htmlFor="storage-home-search" className="text-sm font-semibold text-gray-300">Find totes, boxes and contents</label>
           <div className="relative">
@@ -52,6 +59,7 @@ export default function StorageMobile() {
           </section>
           <section className="min-w-0"><RecentTotes /></section>
         </div>
+        </>}
       </div>
       {scan && <ToteScanner act={scan.act} onClose={() => setScan(null)} />}
       {printing && <PrintStickersDialog initialMode={printing === 'reprint' ? 'reprint' : 'new'} restore={!!params.get('print')} onClose={closePrint} />}

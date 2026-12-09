@@ -248,6 +248,29 @@ Deno.serve(async (req) => {
       const page = Number.isInteger(body.page) && body.page >= 0 && body.page < 50 ? body.page : 0;
       return reply({ success: true, ...(await search(db, q, page)) });
     }
+    if (action === 'browse') {
+      const page = Number.isInteger(body.page) && body.page >= 0 ? Math.min(body.page, 10000) : 0;
+      const q = typeof body.q === 'string' ? body.q.trim().slice(0, 80) : '';
+      const rx = { $regex: escRx(q), $options: 'i' };
+      const criteria = { active: { $ne: false }, status: { $ne: 'archived' } };
+      if (HEX.test(String(body.location_id || ''))) criteria.location_id = body.location_id;
+      if (HEX.test(String(body.project_id || ''))) criteria.project_id = body.project_id;
+      if (HEX.test(String(body.client_account_id || ''))) criteria.client_account_id = body.client_account_id;
+      if (q) criteria.$or = [{ name: rx }, { short_code: rx }, { description: rx }];
+      const found = await db.entities.StorageContainer.filter(criteria, '-updated_date', PAGE + 1, page * PAGE);
+      const containers = found.slice(0, PAGE).filter(live);
+      const rows = await summarize(db, containers);
+      const results = await Promise.all(rows.map(async (row) => {
+        const [items, photos] = await Promise.all([
+          db.entities.StoredProperty.filter({ container_id: row.id, status: 'in_storage' }, '-updated_date', 6),
+          db.entities.StoredPropertyPhoto.filter({ container_id: row.id, archived: false }, '-created_date', 12),
+        ]);
+        const thumbs = await Promise.all(photos.filter(p => p.thumbnail_uri).slice(0, 3).map(p =>
+          db.integrations.Core.CreateFileSignedUrl({ file_uri: p.thumbnail_uri, expires_in: 3600 }).then(s => s.signed_url).catch(() => null)));
+        return { ...row, contents_preview: items.map(i => i.name), thumbs: thumbs.filter(Boolean) };
+      }));
+      return reply({ success: true, results, page, has_more: found.length > PAGE });
+    }
     if (action === 'container_counts') {
       // Lightweight per-tote counts for location listings. Reads record ids only, never images.
       const ids = (Array.isArray(body.container_ids) ? body.container_ids : []).filter((id) => HEX.test(String(id))).slice(0, 200);

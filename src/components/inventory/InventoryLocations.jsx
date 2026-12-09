@@ -647,7 +647,7 @@ export default function InventoryLocations({ onPartClick, urlLocationId }) {
               <div className="px-3 pt-3">
                 <Link to="/storage" className="flex items-center gap-3 rounded-xl border border-red-800/60 bg-red-950/30 px-3 py-3 text-white active:bg-red-950/60">
                   <Smartphone className="w-5 h-5 text-red-400 shrink-0" />
-                  <span className="flex-1 min-w-0 text-sm font-semibold">Open Storage Mobile</span>
+                  <span className="flex-1 min-w-0 text-sm font-semibold">Open Storage</span>
                   <ChevronRight className="w-4 h-4 text-gray-500 shrink-0" />
                 </Link>
               </div>
@@ -769,7 +769,7 @@ export default function InventoryLocations({ onPartClick, urlLocationId }) {
               <Palette className="w-4 h-4" /> Sticker Categories
             </Button>}
             <Button asChild size="sm" variant="outline" className="h-9 gap-1.5 border-gray-700 text-gray-300 hover:border-red-700 shrink-0">
-              <Link to="/storage"><Smartphone className="w-4 h-4" /> Storage Mobile</Link>
+              <Link to="/storage"><Smartphone className="w-4 h-4" /> Storage</Link>
             </Button>
             {isAdmin && <Button asChild size="sm" variant="outline" className="h-9 gap-1.5 border-gray-700 text-gray-300 hover:border-red-700 shrink-0">
               <Link to="/storage/deleted"><Trash2 className="w-4 h-4" /> Recently Deleted</Link>
