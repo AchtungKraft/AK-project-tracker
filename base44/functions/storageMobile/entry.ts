@@ -288,8 +288,8 @@ Deno.serve(async (req) => {
           client_name: clients.find(c => c.id === i.client_account_id)?.name || null,
           project_name: projects.find(p => p.id === i.project_id)?.name || null,
           quantity: i.quantity_known ? i.quantity : null, catalog_identified: !!i.catalog_part_id,
-          tote, location_id: tote?.location_id || i.location_id,
-          location_name: locations.find(l => l.id === i.location_id && l.active !== false)?.location_area || null,
+          tote, location_id: tote ? tote.location_id : i.location_id,
+          location_name: tote ? tote.location_name : locations.find(l => l.id === i.location_id && l.active !== false && !l.removal_state)?.location_area || null,
           thumb };
       }));
       return reply({ success: true, results, page, has_more: found.length > PAGE });
@@ -313,7 +313,7 @@ Deno.serve(async (req) => {
         ]);
         const thumbs = await Promise.all(photos.filter(p => p.thumbnail_uri).slice(0, 3).map(p =>
           db.integrations.Core.CreateFileSignedUrl({ file_uri: p.thumbnail_uri, expires_in: 3600 }).then(s => s.signed_url).catch(() => null)));
-        return { ...row, contents_preview: items.map(i => i.name), thumbs: thumbs.filter(Boolean) };
+        return { ...row, contents_preview: items.map(i => i.name), thumbs: thumbs.filter(Boolean), preview_has_more: items.length === 6 };
       }));
       return reply({ success: true, results, page, has_more: found.length > PAGE });
     }

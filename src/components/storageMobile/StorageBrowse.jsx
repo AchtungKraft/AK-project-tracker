@@ -26,13 +26,13 @@ export default function StorageBrowse({ locations = [] }) {
     </div>
     {query.isLoading && <p>Loading totes…</p>}
     {query.isError && <p role="alert">{query.error.message} <button onClick={()=>query.refetch()}>Retry</button></p>}
-    {query.isSuccess && !rows.length && <p>No matching totes.</p>}
+    {query.isSuccess && !rows.length && <p>No matching totes on loaded pages.</p>}
     <div className={cards?"grid gap-3 sm:grid-cols-2 xl:grid-cols-3":"space-y-2"}>
       {rows.map(t=>cards?<Link key={t.id} to={toteUrl(t.id)} className="min-w-0 overflow-hidden rounded-xl border border-gray-700 bg-gray-900 p-3 space-y-2">
         <div className="grid grid-cols-3 gap-1">{t.thumbs?.length?t.thumbs.map((url,i)=><img key={i} src={url} loading="lazy" alt="" className="aspect-square w-full rounded object-cover"/>):<Package className="h-12 w-12 text-gray-500"/>}</div>
         <p className="text-xs text-red-300 font-mono">{t.short_code}</p><h3 className="font-semibold text-white break-words">{t.name}</h3>
         <p className="text-sm text-gray-400">{t.location_path?.join(" › ")||"No location"}</p>
-        <p className="text-sm text-blue-300">{[t.owner_client_name,t.project_name].filter(Boolean).join(" · ")}</p>
+        <p className="text-sm text-blue-300">{[t.client_name,t.project_name].filter(Boolean).join(" · ")}</p>
         <p className="text-sm text-gray-300 break-words">{t.contents_preview?.join(", ")||"No documented item preview"}</p>
       </Link>:<ToteRow key={t.id} tote={t}/>)}
     </div>
