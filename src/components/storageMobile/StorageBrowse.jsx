@@ -1,3 +1,4 @@
+import LocationFilter from "@/components/storageMobile/locations/LocationFilter";
 import { useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
@@ -26,7 +27,7 @@ export default function StorageBrowse({ locations = [], fixedLocationId = "" }) 
   return <section className="space-y-3">
     <div className="flex flex-wrap gap-2">
       <input aria-label="Find tote" className="min-w-0 flex-1 rounded border border-gray-700 bg-gray-900 p-3 text-white" placeholder={fixedLocationId?"Find totes at this location":"Tote, contents, part, client or photo text"} value={search} onChange={e=>setSearch(e.target.value)}/>
-      {!fixedLocationId && <select aria-label="Physical location" className="max-w-full rounded border border-gray-700 bg-gray-900 p-3 text-white" value={location} onChange={e=>setLocation(e.target.value)}><option value="">All locations</option>{locations.filter(l=>l.active!==false&&!l.removal_state).map(l=><option key={l.id} value={l.id}>{l.location_area}</option>)}</select>}
+      {!fixedLocationId && <LocationFilter locations={locations} value={location} onChange={setLocation}/>}
       <button className="rounded border border-gray-700 px-3 text-white" onClick={()=>setCards(v=>!v)}>{cards?"List view":"Card view"}</button>
     </div>
     {query.isLoading && <p>Loading totes…</p>}

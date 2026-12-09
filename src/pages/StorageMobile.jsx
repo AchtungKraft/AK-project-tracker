@@ -1,3 +1,4 @@
+import LocationFilter from "@/components/storageMobile/locations/LocationFilter";
 import { useState, useRef } from "react";
 import ContentsBrowse from "@/components/storageMobile/ContentsBrowse";
 import StorageBrowse from "@/components/storageMobile/StorageBrowse";
@@ -56,7 +57,7 @@ export default function StorageMobile() {
             <Search className="absolute left-3 top-4 w-5 h-5 text-gray-500 pointer-events-none" />
             <input ref={searchRef} id="storage-home-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, part, project, location or photo text" className="w-full h-12 rounded-xl bg-gray-900 border border-gray-700 pl-11 pr-3 text-base text-white" />
           </div>
-          <select aria-label="Physical location" value={params.get("location_id")||""} onChange={e=>setParams(prev=>{const next=new URLSearchParams(prev);if(e.target.value)next.set("location_id",e.target.value);else next.delete("location_id");return next;},{replace:true})} className="max-w-full rounded border border-gray-700 bg-gray-900 p-3 text-white"><option value="">All locations</option>{locations.filter(l=>l.active!==false&&!l.removal_state).map(l=><option key={l.id} value={l.id}>{l.location_area}</option>)}</select>
+          <LocationFilter locations={locations} value={params.get("location_id")||""} onChange={value=>setParams(prev=>{const next=new URLSearchParams(prev);if(value)next.set("location_id",value);else next.delete("location_id");return next;},{replace:true})}/>
           {search.trim().length > 0 && <UnifiedStorageSearch q={q} locationId={params.get("location_id")||""} />}
         </section>
         {!search.trim() && <>
