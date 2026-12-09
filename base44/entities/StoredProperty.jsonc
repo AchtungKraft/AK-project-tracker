@@ -2,6 +2,7 @@
   "name": "StoredProperty",
   "type": "object",
   "properties": {
+    "featured_photo_id": {"type": "string", "description": "Preferred active photo belonging to this item"},
     "intake_key": {
       "type": "string",
       "description": "Unique client-generated idempotency key for an intake session"

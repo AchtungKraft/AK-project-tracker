@@ -41,3 +41,5 @@ export function requestPreview(photoId) {
   }
   return previewCache.get(photoId);
 }
+export const setFeaturedPhoto = (containerId, itemId, photoId) =>
+  call({action:'set_featured_photo',container_id:containerId,property_id:itemId,photo_id:photoId});

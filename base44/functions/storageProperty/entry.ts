@@ -114,7 +114,7 @@ async function listToteContents(db, container, body) {
     ...t.groups.map((g) => {
       const photos = t.perGroup.get(g.id) || [];
       const newest = photos.reduce((m, p) => { const k = p.captured_at || p.created_date || ''; return k > m ? k : m; }, g.created_date || '');
-      return { kind: 'entry', id: g.id, g, cover: photos[0] || null, photo_count: photos.length, key: `${newest}|${g.id}` };
+      return { kind: 'entry', id: g.id, g, cover: photos.find(p => p.id === g.featured_photo_id) || photos[0] || null, photo_count: photos.length, key: `${newest}|${g.id}` };
     }),
     ...t.all.filter((p) => !p.stored_property_id).map((p) => ({ kind: 'photo', id: p.id, cover: p, photo_count: 1, key: sortKey(p) })),
   ].sort((a, b) => (a.key < b.key ? 1 : -1));
@@ -301,7 +301,7 @@ Deno.serve(async (req)=>{
     if(!staff) return respond({error:'AK staff only'},403);
     const body=await req.json();
     const action=body?.action;
-    if(!['list_container','create_group','add_photo','get_photos','update_group','find_by_part','add_unsorted_photo','unsorted_summary','list_photos','list_contents','photo_original','make_preview','save_item'].includes(action)){
+    if(!['list_container','create_group','add_photo','get_photos','update_group','find_by_part','add_unsorted_photo','unsorted_summary','list_photos','list_contents','photo_original','make_preview','save_item','set_featured_photo'].includes(action)){
       return respond({error:'Unsupported storage property operation'},400);
     }
 
@@ -365,6 +365,15 @@ Deno.serve(async (req)=>{
     const [container]=await db.entities.StorageContainer.filter({id:containerId});
     if(!container||container.active===false||container.status==='archived'||container.status==='reserved'){
       return respond({error:'Active container not found'},404);
+    }
+
+    if(action==='set_featured_photo'){
+      if(!idOk(propertyId)||!idOk(body.photo_id)) return respond({error:'Valid item and photo required'},400);
+      const [item]=await db.entities.StoredProperty.filter({id:propertyId});
+      const [photo]=await db.entities.StoredPropertyPhoto.filter({id:body.photo_id});
+      if(!item||item.status!=='in_storage'||item.container_id!==container.id||!photo||photo.archived||photo.container_id!==container.id||photo.stored_property_id!==item.id) return respond({error:'Photo must belong to this active item'},409);
+      await db.entities.StoredProperty.update(item.id,{featured_photo_id:photo.id,last_updated_by:user.id});
+      return respond({success:true,featured_photo_id:photo.id});
     }
 
     if(action==='list_photos'){ const r=await listTotePhotos(db,container,body); return respond(r,r.status||200); }

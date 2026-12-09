@@ -1,7 +1,8 @@
+import { setFeaturedPhoto } from "@/lib/totePhotoApi";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { fetchStoredPropertyForContainer } from "@/components/inventory/ContainerStoredProperty";
 import { useTotePhotos } from "@/components/inventory/photos/useTotePhotos";
@@ -45,7 +46,9 @@ export default function EntryDetailSheet({ tote, itemId, seed, initialAction, on
   // Item left this tote (moved, or all photos separated): close.
   useEffect(() => { if (entries && (!entry || entry.status !== 'in_storage' || entry.container_id !== tote.id)) onClose(); }, [entries, entry, tote.id, onClose]);
 
-  const first = query.photos[0];
+  const qc=useQueryClient();
+  const feature=useMutation({mutationFn:id=>setFeaturedPhoto(tote.id,itemId,id),onSuccess:async()=>{await Promise.all(["storedPropertyContainer","storagePhotoGrid","storageContentsGrid","storageMobileSearch","storageUnifiedItems","storageContentsBrowse","storageMobileBrowse"].map(key=>qc.invalidateQueries({queryKey:[key]})));}});
+  const first = query.photos.find(p=>p.id===entry?.featured_photo_id)||query.photos[0];
   const item = useMemo(() => ({
     kind: 'entry', id: itemId, cover: first,
     name: entry?.name ?? seed?.name ?? 'Item',
@@ -92,7 +95,8 @@ export default function EntryDetailSheet({ tote, itemId, seed, initialAction, on
         </div>
       </div>
       <div className="mx-auto max-w-3xl space-y-3 p-3">
-        <EntryPhotoGrid query={query} selecting={selecting} selected={selected} onOpen={setViewer} onToggle={toggle} />
+        <EntryPhotoGrid query={query} selecting={selecting} selected={selected} onOpen={setViewer} onToggle={toggle} featuredId={entry?.featured_photo_id} onFeature={entry? id=>feature.mutate(id):null} featurePending={feature.isPending} />
+        {feature.isError&&<p role="alert" className="text-red-300 text-sm">{feature.error.message}</p>}
         {selecting && (
           <SelectionToolbar placement="sheet" count={selected.size} loaded={query.photos.length} total={query.photos.length}
             scopeLabel="this item's photos" onCancel={endSelect} actions={selectActions} onAction={onSelectAction}

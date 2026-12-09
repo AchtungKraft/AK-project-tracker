@@ -286,7 +286,8 @@ Deno.serve(async (req) => {
       ]);
       const results = await Promise.all(items.filter(i => !i.container_id || byId.has(i.container_id)).map(async i => {
         const photos = await db.entities.StoredPropertyPhoto.filter({ stored_property_id: i.id, archived: false }, '-created_date', 5);
-        const photo = photos.find(p => p.thumbnail_uri);
+        const preferred = i.featured_photo_id ? (await db.entities.StoredPropertyPhoto.filter({id:i.featured_photo_id,stored_property_id:i.id,archived:false}))[0] : null;
+        const photo = preferred?.thumbnail_uri ? preferred : photos.find(p => p.thumbnail_uri);
         const thumb = photo ? await db.integrations.Core.CreateFileSignedUrl({ file_uri: photo.thumbnail_uri, expires_in: 3600 }).then(s => s.signed_url).catch(() => null) : null;
         const tote = byId.get(i.container_id);
         return { id: i.id, name: i.name, description: i.description, ownership_type: i.ownership_type,
