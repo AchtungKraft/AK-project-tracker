@@ -47,7 +47,7 @@ export default function StorageMobile() {
           <Link className={navClass(!params.get("view"))} to={tabUrl("")}>Overview</Link>
           <Link className={navClass(params.get("view")==="totes")} to={tabUrl("totes")}>Totes / Boxes</Link>
           <Link className={navClass(params.get("view")==="contents")} to={tabUrl("contents")}>Contents</Link>
-          <Link className="rounded border border-gray-700 px-4 py-2" to="/storage/locations">Locations</Link>
+          <Link className="rounded border border-gray-700 px-4 py-2" to={"/storage/locations"+(search?"?q="+encodeURIComponent(search):"")}>Locations</Link>
         </nav>
         {params.get('view') === 'totes' ? <StorageBrowse locations={locations} /> : params.get('view') === 'contents' ? <ContentsBrowse projectId={params.get('project_id')||''} clientId={params.get('client_account_id')||''}/> : <>
         <section className="space-y-3">

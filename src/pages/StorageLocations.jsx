@@ -4,6 +4,8 @@ import { ArrowLeft, Loader2, Plus, Printer, Search, Trash2, X } from "lucide-rea
 import RemoveLocationPanel from "@/components/storageMobile/locations/removal/RemoveLocationPanel";
 import UnassignedShortcut from "@/components/storageMobile/locations/UnassignedShortcut";
 import { Button } from "@/components/ui/button";
+import SearchResults from "@/components/storageMobile/SearchResults";
+import { useDebounced } from "@/components/storageMobile/useDebounced";
 import StorageGate from "@/components/storageMobile/StorageGate";
 import LocationSearchList from "@/components/storageMobile/locations/LocationSearchList";
 import LocationForm from "@/components/storageMobile/locations/LocationForm";
@@ -19,7 +21,9 @@ export default function StorageLocations() {
   const [selecting, setSelecting] = useState(params.get('select') === '1');
   const [checked, setChecked] = useState(() => new Set());
   const [creating, setCreating] = useState(false);
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(params.get('q') || '');
+  const [propertySearch,setPropertySearch]=useState(!!params.get('q'));
+  const debounced=useDebounced(q.trim(),300);
   const { data: locations = [], isLoading, isError, error } = useLocationTree();
   const index = useMemo(() => buildLocationIndex(locations), [locations]);
   const openPrint = useOpenLocationPrint('/storage/locations?select=1');
@@ -39,10 +43,11 @@ export default function StorageLocations() {
           {!selecting && <Button onClick={() => setCreating(true)} className="h-11 gap-1"><Plus className="w-4 h-4" /> New Location</Button>}
         </div>
         <nav className="flex flex-wrap gap-2 text-sm">{[["/storage","Overview"],["/storage?view=totes","Totes / Boxes"],["/storage?view=contents","Contents"]].map(([url,label])=><Link key={url} to={url} className="rounded-lg border border-gray-700 px-4 py-2">{label}</Link>)}<span className="rounded-lg bg-red-600 px-4 py-2 text-white">Locations</span></nav>
-        <p className="text-sm text-gray-400">Search physical location names and paths. To find stored items, use Contents or Overview.</p>
+        <p className="text-sm text-gray-400">Browse physical locations or find where stored property is located.</p>
+        {!selecting && !removeMode && <div className="flex gap-2"><button className={"rounded border px-3 py-2 "+(!propertySearch?"bg-red-600":"border-gray-700")} onClick={()=>{setPropertySearch(false);setQ("");}}>Location names</button><button className={"rounded border px-3 py-2 "+(propertySearch?"bg-red-600":"border-gray-700")} onClick={()=>setPropertySearch(true)}>Find stored property</button></div>}
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500 pointer-events-none" />
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or path" autoComplete="off"
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={propertySearch&&!selecting&&!removeMode?"Item, part, tote or photo text":"Search name or path"} autoComplete="off"
             className="w-full h-12 rounded-xl bg-gray-900 border border-gray-700 pl-10 pr-11 text-base text-white placeholder:text-gray-500 focus:outline-none focus:border-red-500" />
           {q && <button type="button" onClick={() => setQ('')} aria-label="Clear search" className="absolute right-1 top-1/2 -translate-y-1/2 h-10 w-10 flex items-center justify-center text-gray-400"><X className="w-4 h-4" /></button>}
         </div>
@@ -63,11 +68,11 @@ export default function StorageLocations() {
           </div>
         )}
         {!selecting && !removeMode && <UnassignedShortcut locations={locations} />}
-        <div className="rounded-xl border border-gray-800 bg-gray-950 overflow-hidden">
+        {propertySearch && !selecting && !removeMode ? <SearchResults q={debounced}/> : <div className="rounded-xl border border-gray-800 bg-gray-950 overflow-hidden">
           {isLoading ? <div className="flex items-center justify-center gap-2 py-10 text-gray-400"><Loader2 className="w-4 h-4 animate-spin" /> Loading locations…</div>
             : isError ? <p className="p-6 text-center text-amber-400">{error.message}</p>
             : <LocationSearchList locations={locations} index={index} query={q} isChecked={(l) => checked.has(l.id)} onPick={onPick} />}
-        </div>
+        </div>}
       </div>
       {selecting && checked.size > 0 && (
         <div className="fixed left-0 right-0 bottom-[calc(56px+env(safe-area-inset-bottom,0px))] md:bottom-0 z-[55] p-3 bg-gray-950 border-t border-gray-800">

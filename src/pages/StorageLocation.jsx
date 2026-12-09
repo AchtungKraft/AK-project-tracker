@@ -28,7 +28,7 @@ function Detail({ id, created }) {
   const navigate = useNavigate();
   const onDone = () => navigate(locationUrl(id), { replace: true });
   const [open, setOpen] = useState(null);
-  const [visual, setVisual] = useState(false); // edit | child | archive | putaway
+  const [visual, setVisual] = useState(true); // edit | child | archive | putaway
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['storageLocationDetail', id],
     queryFn: () => storageLocations('detail', { location_id: id }),
