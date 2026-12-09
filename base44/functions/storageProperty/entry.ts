@@ -428,6 +428,8 @@ Deno.serve(async (req)=>{
       if(!photos.length||photos.length>30) return respond({error:'Between 1 and 30 photos required'},400);
       const keys=photos.map(p=>p?.capture_key);
       if(!keys.every(idOk)||new Set(keys).size!==keys.length) return respond({error:'Each photo needs a unique capture_key'},400);
+      const featuredKey=body.featured_capture_key;
+      if(featuredKey!==undefined&&(body.property_id||!keys.includes(featuredKey))) return respond({error:'Featured photo must belong to the new item capture'},400);
       if(!photos.every(p=>photoUri(p.file_uri))) return respond({error:'Invalid private file reference format (public URLs are not accepted)'},400);
       let item;
       if(body.property_id!==undefined&&body.property_id!==null){
@@ -498,6 +500,14 @@ Deno.serve(async (req)=>{
       saved.forEach(p=>{ if(keep.has(p.capture_key)) extras.push(p.id); else keep.set(p.capture_key,p); });
       // A simultaneous retry may already have removed the same duplicate.
       await Promise.all(extras.map(id=>db.entities.StoredPropertyPhoto.delete(id).catch(()=>{})));
+      if(featuredKey!==undefined){
+        const chosen=keep.get(featuredKey);
+        const [verified]=chosen?await db.entities.StoredPropertyPhoto.filter({id:chosen.id,stored_property_id:item.id,container_id:container.id,archived:false}):[];
+        if(!verified)return respond({error:'Featured photo could not be confirmed on this item'},409);
+        await db.entities.StoredProperty.update(item.id,{featured_photo_id:verified.id,last_updated_by:user.id});
+        const [confirmed]=await db.entities.StoredProperty.filter({id:item.id});
+        if(confirmed?.featured_photo_id!==verified.id)return respond({error:'Featured photo was not persisted'},500);
+      }
       // Photos flagged for text recognition become pending one by one (each update starts the OCR
       // workflow). Already-requested photos are left alone, so a retried save never requests twice.
       const flagged=new Set(photos.filter(p=>p.ocr_requested===true).map(p=>p.capture_key));

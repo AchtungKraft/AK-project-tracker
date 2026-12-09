@@ -30,6 +30,9 @@ export default function QuickCaptureDialog({ container, onClose, target }) {
   const [pref, setPref] = useLocalPreference('ak_capture_mode', 'quick', ['quick', 'item']);
   const mode = target ? 'existing' : pref;
   const [name, setName] = useState('');
+  const [featuredKey,setFeaturedKey]=useState('');
+  const activePhotos=items.filter(i=>i.status!=='saved');
+  const selectedKey=activePhotos.some(i=>i.key===featuredKey)?featuredKey:activePhotos[0]?.key;
   const [quantity,setQuantity]=useState('');
   const [description,setDescription]=useState('');
   const [notes,setNotes]=useState('');
@@ -53,7 +56,7 @@ export default function QuickCaptureDialog({ container, onClose, target }) {
   }, [dirty]);
 
   // Keep the temporary draft current (uploaded photo references, mode, name, save keys).
-  useEffect(() => { draft.save({ mode, name, quantity, description, notes, ...draftState() }); }, [items, name, quantity, description, notes, mode, draft.save, draftState]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { draft.save({ mode, name, quantity, description, notes, featuredKey:selectedKey, ...draftState() }); }, [items, name, quantity, description, notes, selectedKey, mode, draft.save, draftState]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Safety net for pickers that report neither a file nor a cancel.
   useEffect(() => {
@@ -96,7 +99,7 @@ export default function QuickCaptureDialog({ container, onClose, target }) {
     }
     const qty=quantity.trim()===''?null:Number(quantity);
     if(mode==='item'&&qty!==null&&(!Number.isFinite(qty)||qty<=0||qty>99999))return toast.error('Enter a quantity greater than zero and no more than 99,999, or leave blank.');
-    const r = await saveItem({ name: mode === 'item' ? name.trim() : undefined, propertyId: target?.id, details: mode==='item'?{quantity:qty,description:description.trim(),notes:notes.trim()}:undefined });
+    const r = await saveItem({ name: mode === 'item' ? name.trim() : undefined, propertyId: target?.id, details: mode==='item'?{quantity:qty,description:description.trim(),notes:notes.trim(),featured_capture_key:selectedKey}:undefined });
     if (!r) return;
     logCapture(r.failed ? 'save_failed' : 'save_completed', { mode, saved: r.saved, failed: r.failed, stage: r.stage || null, keepOpen });
     if (r.failed) {
@@ -108,7 +111,7 @@ export default function QuickCaptureDialog({ container, onClose, target }) {
     if (mode === 'existing') { toast.success(`Added ${plural(r.saved, 'photo')} to ${target.name}`); return closeWith('added_to_item'); }
     toast.success(`Saved ${r.item?.name || 'item'} · ${plural(r.saved, 'photo')}`);
     setSessionItems((n) => n + 1);
-    setName('');setQuantity('');setDescription('');setNotes('');
+    setFeaturedKey('');setName('');setQuantity('');setDescription('');setNotes('');
     if (!keepOpen) closeWith('saved_done');
   };
 
@@ -132,7 +135,7 @@ export default function QuickCaptureDialog({ container, onClose, target }) {
     const d = draft.pending;
     restore(d);
     if (!target && ['quick', 'item'].includes(d.mode)) setPref(d.mode);
-    setName(d.name || '');setQuantity(String(d.quantity??''));setDescription(d.description||'');setNotes(d.notes||'');
+    setFeaturedKey(d.featuredKey||'');setName(d.name || '');setQuantity(String(d.quantity??''));setDescription(d.description||'');setNotes(d.notes||'');
     draft.resolve();
     logCapture('draft_recovered', { photos: d.photos.length, mode: d.mode });
   };
@@ -172,7 +175,7 @@ export default function QuickCaptureDialog({ container, onClose, target }) {
         )}
         <CaptureSourceButtons onFiles={addFiles} onPickStart={onPickStart} onPickEnd={onPickEnd} disabled={blocked}
           takeLabel={mode === 'item' && items.length ? 'Take Another Photo' : 'Take Photo'} />
-        <CaptureQueue items={items} saving={saving} onRemove={remove} onToggleOcr={toggleOcr} onRetry={retry} ocrCount={ocrCount}
+        <CaptureQueue featuredKey={selectedKey} onFeature={mode==='item'&&!blocked?setFeaturedKey:null} items={items} saving={saving} onRemove={remove} onToggleOcr={toggleOcr} onRetry={retry} ocrCount={ocrCount}
           emptyText={mode === 'item' ? 'Take one or more photos of this item.' : 'No photos yet. Take a photo or add from the library.'} />
         <CaptureFooter mode={mode} saving={saving} unsaved={draft.pending ? 0 : unsaved} failed={failed} onSave={run} onCancel={() => cancel()} sessionCount={sessionItems} />
         <button type="button" onClick={copyDiagnostics} className="text-[11px] text-gray-600 underline justify-self-center">Copy capture diagnostics</button>

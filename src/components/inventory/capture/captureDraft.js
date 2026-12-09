@@ -32,7 +32,7 @@ export function writeDraft(store, userId, containerId, data, now = Date.now()) {
     key: p.key, uri: p.uri, thumbUri: p.thumbUri || null, ocr: p.ocr === true,
     meta: { name: p.meta?.name || null, type: p.meta?.type || null, size: p.meta?.size || null },
   }));
-  const draft = { v: VERSION, userId, containerId, savedAt: now, mode: data.mode, name: data.name || '', quantity: data.quantity??'', description: data.description||'', notes: data.notes||'', itemKey: data.itemKey, batchId: data.batchId, photos };
+  const draft = { v: VERSION, userId, containerId, savedAt: now, mode: data.mode, name: data.name || '', featuredKey: data.featuredKey||'', quantity: data.quantity??'', description: data.description||'', notes: data.notes||'', itemKey: data.itemKey, batchId: data.batchId, photos };
   try {
     if (!hasWork(draft)) store.removeItem(k); else store.setItem(k, JSON.stringify(draft));
     return true;
