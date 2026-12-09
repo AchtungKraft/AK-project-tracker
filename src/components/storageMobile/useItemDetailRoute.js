@@ -24,7 +24,7 @@ export function useItemDetailRoute(mode = 'url') {
     if (mode === 'state') { setLocal(null); return; }
     if (closing.current === urlId) return; // Back tapped twice, or the item also left the tote
     closing.current = urlId;
-    if (location.state?.fromTote) { navigate(-1); return; }
+    if (location.state?.fromTote || location.state?.fromContents) { navigate(-1); return; }
     const next = new URLSearchParams(params); next.delete('item');
     setParams(next, { replace: true });
   }, [mode, urlId, location.state, navigate, params, setParams]);
