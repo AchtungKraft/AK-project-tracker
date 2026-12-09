@@ -1,3 +1,4 @@
+import { toast } from "@/lib/notify";
 import { setFeaturedPhoto } from "@/lib/totePhotoApi";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -47,7 +48,7 @@ export default function EntryDetailSheet({ tote, itemId, seed, initialAction, on
   useEffect(() => { if (entries && (!entry || entry.status !== 'in_storage' || entry.container_id !== tote.id)) onClose(); }, [entries, entry, tote.id, onClose]);
 
   const qc=useQueryClient();
-  const feature=useMutation({mutationFn:id=>setFeaturedPhoto(tote.id,itemId,id),onSuccess:async()=>{await Promise.all(["storedPropertyContainer","storagePhotoGrid","storageContentsGrid","storageMobileSearch","storageUnifiedItems","storageContentsBrowse","storageMobileBrowse"].map(key=>qc.invalidateQueries({queryKey:[key]})));}});
+  const feature=useMutation({mutationFn:id=>setFeaturedPhoto(tote.id,itemId,id),onError:e=>toast.error(e.message),onSuccess:async(data)=>{qc.setQueryData(["storedPropertyContainer",tote.id],old=>old?.map(e=>e.id===itemId?{...e,featured_photo_id:data.featured_photo_id}:e));toast.success("Featured photo saved");await Promise.all(["storedPropertyContainer","storagePhotoGrid","storageContentsGrid","storageMobileSearch","storageUnifiedItems","storageContentsBrowse","storageMobileBrowse"].map(key=>qc.invalidateQueries({queryKey:[key]})));}});
   const first = query.photos.find(p=>p.id===entry?.featured_photo_id)||query.photos[0];
   const item = useMemo(() => ({
     kind: 'entry', id: itemId, cover: first,

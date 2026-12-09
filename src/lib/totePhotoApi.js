@@ -2,7 +2,8 @@ import { base44 } from "@/api/base44Client";
 
 /** Tote photo grid API. Every image is private; URLs are short-lived signed links. */
 const call = async (payload) => {
-  const res = await base44.functions.invoke('storageProperty', payload);
+  let res;
+  try { res = await base44.functions.invoke('storageProperty', payload); } catch(e) { throw new Error(e?.response?.data?.error || e?.message || 'Photo service unavailable'); }
   const data = res?.data || res;
   if (!data?.success) throw new Error(data?.error || 'Photo service unavailable');
   return data;

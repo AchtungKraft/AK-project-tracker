@@ -373,7 +373,9 @@ Deno.serve(async (req)=>{
       const [photo]=await db.entities.StoredPropertyPhoto.filter({id:body.photo_id});
       if(!item||item.status!=='in_storage'||item.container_id!==container.id||!photo||photo.archived||photo.container_id!==container.id||photo.stored_property_id!==item.id) return respond({error:'Photo must belong to this active item'},409);
       await db.entities.StoredProperty.update(item.id,{featured_photo_id:photo.id,last_updated_by:user.id});
-      return respond({success:true,featured_photo_id:photo.id});
+      const [saved]=await db.entities.StoredProperty.filter({id:item.id});
+      if(saved?.featured_photo_id!==photo.id) return respond({error:'Featured photo was not persisted. Verify the deployed StoredProperty schema.'},500);
+      return respond({success:true,featured_photo_id:saved.featured_photo_id});
     }
 
     if(action==='list_photos'){ const r=await listTotePhotos(db,container,body); return respond(r,r.status||200); }
