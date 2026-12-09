@@ -101,7 +101,7 @@ test('saved test totes: single and batch print produce identical labels; 3 → 1
   assert.equal(count(batch4, /class="sheet"/g), 2);
   assert.ok(single.includes('STORAGE — ZZ TEST STICKER RENAMED'), 'renamed + inactive category still prints');
   assert.ok(batch4.includes('STORAGE — GENERAL STORAGE'), 'uncategorized tote falls back');
-  for (const t of totes) assert.ok(batch4.includes(L.renderQRSVGString(L.toteQrPayload(t.qr_code_value), L.QR_RENDER_SIZE, L.inkFor(L.resolveCategory(liveCats, t.storage_category_id).color, 7))));
+  for (const t of totes) assert.ok(batch4.includes(L.renderQRSVGString(L.toteQrPayload(t.qr_code_value), L.QR_RENDER_SIZE, '#000000')));
 });
 test('inactive category stays on its totes and keeps its current color', () => {
   const withInactive = [...cats, { id: 'old', name: 'Retired', color: '#db2777', active: false }];
@@ -123,12 +123,12 @@ test('each label keeps its own category color and the QR encodes its existing id
   for (const c of cats) {
     const l = { ...label(7, c.id) };
     const html = L.renderToteLabel(l);
-    const qrInk = L.inkFor(c.color, L.QR_MIN_CONTRAST);
+    const qrInk = '#000000';
     assert.ok(html.includes(L.renderQRSVGString(L.toteQrPayload(l.qr_code_value), L.QR_RENDER_SIZE, qrInk)), 'QR encodes the existing identity as a link');
     assert.ok(html.includes(`--panel:${L.inkFor(c.color, L.PANEL_MIN_CONTRAST)}`));
   }
   const ripHtml = L.renderToteLabel(L.toPrintLabel(L.draftFromContainer(rip), cats));
-  assert.ok(ripHtml.includes(L.renderQRSVGString(L.toteQrPayload(rip.qr_code_value), L.QR_RENDER_SIZE, L.inkFor('#6b7280', 7))));
+  assert.ok(ripHtml.includes(L.renderQRSVGString(L.toteQrPayload(rip.qr_code_value), L.QR_RENDER_SIZE, '#000000')));
 });
 test('contrast: light colors are darkened for QR and white text', () => {
   for (const hex of ['#fde047', '#ffffff', '#ea580c', '#22c55e', '#2563eb']) {

@@ -1,5 +1,5 @@
 import { generateQRMatrix } from "@/components/inventory/QRCodeSVG";
-import { inkFor, PANEL_MIN_CONTRAST, QR_MIN_CONTRAST } from "@/components/inventory/labels/labelColors";
+import { inkFor, PANEL_MIN_CONTRAST, normalizeHex } from "@/components/inventory/labels/labelColors";
 import { nameFontPt, numberFontPt } from "@/components/inventory/labels/toteLabelDocument";
 import { toteQrPayload } from "@/lib/toteQrUrl";
 
@@ -8,6 +8,8 @@ import { toteQrPayload } from "@/lib/toteQrUrl";
  * jsPDF page with vector text and a vector QR. No screenshot step, so text cannot shift or clip.
  * (x, y) = label's top-left corner. Fonts: PDF built-ins Helvetica-Bold and Courier-Bold.
  */
+import { DOT_DIAMETER_MM, DOT_PITCH_MM } from "@/components/inventory/labels/halftone";
+
 const PT = 1 / 72, PX = 1 / 96;
 const W = 8, H = 3.25, HEAD = 0.34, WRITE = 0.85, QR_COL = 2, PAD_X = 0.18;
 const clean = (s) => String(s ?? '').normalize('NFKC').replace(/[\u2013\u2014]/g, '-').replace(/[\u2018\u2019]/g, "'").replace(/[^\x20-\x7E\u00A0-\u00FF]/g, '?');
@@ -29,24 +31,29 @@ function drawQr(pdf, value, x, y, size, ink) {
 
 export function drawLabel(pdf, label, x, y) {
   const panel = inkFor(label.category.color, PANEL_MIN_CONTRAST);
-  const qrInk = inkFor(label.category.color, QR_MIN_CONTRAST);
+  const qrInk = "#000000";
+  const dotInk = normalizeHex(label.category.color) || "#6b7280";
   const code = String(label.short_code || '');
   const raw = String(label.name || '').trim();
   const name = raw === code ? '' : clean(raw).toUpperCase();
 
   // Header band
   pdf.setFillColor(panel);
-  pdf.rect(x, y, W, HEAD, 'F');
-  pdf.setFont('helvetica', 'bold').setFontSize(12).setTextColor('#ffffff');
+  pdf.rect(x, y + HEAD - 0.025, W, 0.025, 'F');
+  pdf.setFont('helvetica', 'bold').setFontSize(12).setTextColor(panel);
   const head = fitText(pdf, `ÄCHTUNG KRAFT  |  STORAGE - ${clean(label.category.name).toUpperCase()}`, W - 0.4);
   pdf.text(head, x + 0.16, y + HEAD / 2 + 0.36 * 12 * PT, { charSpace: PX });
 
   // Body: white QR column + colored identity panel
   const bodyTop = y + HEAD, bodyH = H - HEAD - WRITE;
-  // jsPDF writes text color with the same PDF fill operator, so the header text left the fill
-  // white. Always set the fill color right before each filled shape.
-  pdf.setFillColor(panel);
-  pdf.rect(x + QR_COL, bodyTop, W - QR_COL, bodyH, 'F');
+  // Draw actual vector dots, entirely within the identity panel.
+  const pitch = DOT_PITCH_MM / 25.4, radius = DOT_DIAMETER_MM / 2 / 25.4;
+  pdf.setFillColor(dotInk);
+  for (let dy = pitch / 2; dy + radius <= bodyH; dy += pitch) {
+    for (let dx = pitch / 2; dx + radius <= W - QR_COL; dx += pitch) {
+      pdf.circle(x + QR_COL + dx, bodyTop + dy, radius, 'F');
+    }
+  }
   drawQr(pdf, toteQrPayload(label.qr_code_value), x + 0.06, bodyTop + (bodyH - 1.88) / 2, 1.88, qrInk);
 
   const innerW = W - QR_COL - PAD_X * 2, left = x + QR_COL + PAD_X, gap = 0.06;
@@ -61,13 +68,16 @@ export function drawLabel(pdf, label, x, y) {
   const scanH = 9 * 1.15 * PT;
   let cy = bodyTop + (bodyH - (nameH + numH + scanH + gap * 2)) / 2;
 
-  pdf.setTextColor('#ffffff');
+  // White knockout keeps the entire text block and write-in line legible.
+  const blockH = nameH + numH + scanH + gap * 2;
+  pdf.setFillColor('#ffffff').rect(left - 0.05, cy - 0.04, innerW + 0.1, blockH + 0.08, 'F');
+  pdf.setTextColor(panel);
   if (name) {
     lines.forEach((line, i) => pdf.text(line, left, cy + i * nameLh + (nameLh + 0.72 * nameSize * PT) / 2));
   } else {
     pdf.text('NAME:', left, cy + nameH - 0.05);
     const lx = left + pdf.getTextWidth('NAME:') + 0.1;
-    pdf.setDrawColor('#ffffff').setLineWidth(2 * PX).line(lx, cy + nameH, left + innerW, cy + nameH);
+    pdf.setDrawColor(panel).setLineWidth(2 * PX).line(lx, cy + nameH, left + innerW, cy + nameH);
   }
   cy += nameH + gap;
 
@@ -78,7 +88,7 @@ export function drawLabel(pdf, label, x, y) {
   pdf.setTextColor(panel).text(code, left + 0.14, cy + 0.04 + numSize * PT * 0.95);
   cy += numH + gap;
 
-  pdf.setFont('helvetica', 'bold').setFontSize(9).setTextColor('#ffffff');
+  pdf.setFont('helvetica', 'bold').setFontSize(9).setTextColor(panel);
   pdf.text('SCAN TO DOCUMENT CONTENTS', left, cy + scanH * 0.8, { charSpace: 0.8 * PX });
 
   // Write-in fields

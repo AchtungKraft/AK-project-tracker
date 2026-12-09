@@ -38,11 +38,10 @@ test('every name, identifier, header and write-in line is real text', () => {
   assert.equal((s.match(/\(.CHTUNG KRAFT {2}\| {2}STORAGE - BRYAN & LAURA\) Tj/g) || []).length, 3);
 });
 
-// Regression: the big name panel must be filled purple, not left white by the header text color.
-test('name panel is filled with the category color right before it is drawn', () => {
-  const panels = [...s.matchAll(/([\d.]+ [\d.]+ [\d.]+ rg|[\d.]+ g)\n162\. [\d.]+ 432\. -[\d.]+ re\nf/g)];
-  assert.equal(panels.length, 3);
-  panels.forEach((m) => assert.equal(m[1], '0.53 0.05 0.59 rg'));
+test('vector halftone dots replace the solid panel and retain category ink', () => {
+  assert.ok(s.includes('0.53 0.05 0.59 rg'));
+  assert.ok((s.match(/ c\n/g) || []).length > 1000, 'vector circle curves');
+  assert.equal((s.match(/162\. [\d.]+ 432\. -[\d.]+ re\nf/g) || []).length, 0, 'no solid identity panel');
 });
 
 test('fingerprint is stable for the same bytes', async () => {

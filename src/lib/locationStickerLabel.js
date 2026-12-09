@@ -3,7 +3,7 @@ import { locationQrPayload } from "@/lib/toteQrUrl";
 
 /**
  * Location sticker (3.9 x 3.3 in, six per US Letter page). Deliberately unlike tote stickers:
- * white card, heavy black frame, black "STORAGE LOCATION" band with red rule, no category color,
+ * white card, heavy black frame, white "STORAGE LOCATION" band with red rule, no category color,
  * no write-in fields. Vector text and vector QR (4-module quiet zone kept fully inside the frame),
  * drawn straight into jsPDF. label: { id, name, path, short_code }  (x, y) = top-left corner, inches.
  * Every text block is sized to its box, so nothing crosses the QR, the footer or the border.
@@ -61,9 +61,8 @@ function layoutText(pdf, name, path, maxW, maxH) {
 
 export function drawLocationLabel(pdf, label, x, y) {
   // Header band
-  pdf.setFillColor('#000000').rect(x, y, LOC_W, HEAD, 'F');
   pdf.setFillColor('#dc2626').rect(x, y + HEAD, LOC_W, RULE, 'F');
-  pdf.setFont('helvetica', 'bold').setFontSize(15).setTextColor('#ffffff');
+  pdf.setFont('helvetica', 'bold').setFontSize(15).setTextColor('#000000');
   pdf.text('STORAGE LOCATION', x + PAD, y + HEAD / 2 + 0.36 * 15 * PT);
   pdf.setFontSize(7.5).text('ÄCHTUNG KRAFT', x + LOC_W - PAD, y + HEAD / 2 + 0.36 * 7.5 * PT, { align: 'right' });
 

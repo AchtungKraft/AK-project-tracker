@@ -3,7 +3,7 @@ import { paginate } from "@/components/inventory/labels/toteLabelDocument";
 import { drawLabel } from "@/lib/stickerPdfLabel";
 
 /** Shown on the print page so a cached older app version is visible at a glance. */
-export const STICKER_PRINT_VERSION = 'PDF-v3 · 2026-11-21';
+export const STICKER_PRINT_VERSION = 'PDF-v4 · Halftone 35%';
 
 /**
  * PDF copy of the canonical label sheets: US Letter, .25 in margins, three 8 × 3.25 in labels per

@@ -6,9 +6,9 @@ export default function LocationStickerPreview({ labels }) {
     <div className="grid grid-cols-2 gap-2">
       {labels.map((l) => (
         <div key={l.id} className="rounded-sm border-[3px] border-black bg-white text-black overflow-hidden">
-          <div className="bg-black px-2 py-1 flex items-center justify-between border-b-4 border-red-600">
-            <span className="text-[10px] font-bold tracking-wide text-white">STORAGE LOCATION</span>
-            <span className="text-[6px] text-white">ÄCHTUNG KRAFT</span>
+          <div className="bg-white px-2 py-1 flex items-center justify-between border-b-4 border-red-600">
+            <span className="text-[10px] font-bold tracking-wide text-black">STORAGE LOCATION</span>
+            <span className="text-[6px] text-black">ÄCHTUNG KRAFT</span>
           </div>
           <div className="flex gap-2 p-2 min-h-[64px]">
             <div className="w-12 h-12 shrink-0 bg-[repeating-conic-gradient(#000_0_25%,#fff_0_50%)] bg-[length:8px_8px]" aria-hidden="true" />
