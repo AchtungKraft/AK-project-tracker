@@ -10,7 +10,7 @@ export default function EntryPhotoGrid({ query, selecting, selected, onOpen, onT
   if (!photos.length) return <p className="rounded-lg border border-dashed border-gray-800 p-4 text-center text-sm text-gray-500">No photos yet. Tap Add Photos.</p>;
   return (
     <div className={GRID}>
-      {photos.map((p, i) => <div key={p.id} className="min-w-0"><PhotoGridTile photo={p} index={i} selecting={selecting} selected={selected.has(p.id)} onOpen={onOpen} onToggle={onToggle} onBroken={query.refreshLinks} />{!selecting&&onFeature&&<button type="button" disabled={featurePending||featuredId===p.id} onClick={()=>onFeature(p.id)} className={"w-full text-xs py-2 rounded "+(featuredId===p.id?"text-yellow-300":"text-gray-300 hover:bg-gray-800")}>{featuredId===p.id?"★ Featured":"☆ Set featured"}</button>}</div>)}
+      {photos.map((p, i) => <div key={p.id} className="min-w-0"><PhotoGridTile photo={p} index={i} selecting={selecting} selected={selected.has(p.id)} onOpen={onOpen} onToggle={onToggle} onBroken={query.refreshLinks} />{!selecting&&onFeature&&<button type="button" disabled={featurePending} aria-pressed={featuredId===p.id} onClick={()=>{if(featuredId!==p.id)onFeature(p.id)}} className={"w-full text-xs py-2 rounded "+(featuredId===p.id?"text-yellow-300 font-semibold bg-yellow-400/10 border border-yellow-400/40 !opacity-100":"text-gray-300 hover:bg-gray-800")}>{featuredId===p.id?"★ Featured":"☆ Set featured"}</button>}</div>)}
       {query.hasNextPage&&<button type="button" className="col-span-full p-2 border border-gray-700 rounded" disabled={query.isFetchingNextPage} onClick={()=>query.fetchNextPage()}>Load more photos</button>}
     </div>
   );
