@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ChevronRight, Loader2, MapPin } from "lucide-react";
+import StorageBrowse from "@/components/storageMobile/StorageBrowse";
 import StorageGate from "@/components/storageMobile/StorageGate";
 import LocationDetailActions from "@/components/storageMobile/locations/LocationDetailActions";
 import LocationTotesList from "@/components/storageMobile/locations/LocationTotesList";
@@ -26,7 +27,8 @@ function NotFoundMeta() {
 function Detail({ id, created }) {
   const navigate = useNavigate();
   const onDone = () => navigate(locationUrl(id), { replace: true });
-  const [open, setOpen] = useState(null); // edit | child | archive | putaway
+  const [open, setOpen] = useState(null);
+  const [visual, setVisual] = useState(false); // edit | child | archive | putaway
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['storageLocationDetail', id],
     queryFn: () => storageLocations('detail', { location_id: id }),
@@ -52,6 +54,7 @@ function Detail({ id, created }) {
 
   return (
     <div className="space-y-4">
+      <Link to="/storage" className="text-sm text-gray-400 mr-4 hover:underline">Storage</Link>
       <Link to="/storage/locations" className="inline-flex items-center gap-1 text-sm text-gray-300 py-2"><ArrowLeft className="w-4 h-4" /> Locations</Link>
       <div>
         {path.length > 1 && (
@@ -71,9 +74,9 @@ function Detail({ id, created }) {
       {children.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-sm font-semibold text-gray-300">Sublocations ({children.length})</h2>
-          <div className="rounded-xl border border-gray-800 bg-gray-900 divide-y divide-gray-800 overflow-hidden">
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {children.map((c) => (
-              <Link key={c.id} to={locationUrl(c.id)} className="flex items-center gap-3 px-4 min-h-[52px] active:bg-gray-800">
+              <Link key={c.id} to={locationUrl(c.id)} className="flex items-center gap-3 px-4 min-h-[52px] rounded-xl border border-gray-800 bg-gray-900 hover:border-gray-600 active:bg-gray-800">
                 <MapPin className="w-4 h-4 text-gray-400" /><span className="flex-1 text-sm text-white truncate">{c.location_area}</span><ChevronRight className="w-4 h-4 text-gray-500" />
               </Link>
             ))}
@@ -81,8 +84,8 @@ function Detail({ id, created }) {
         </section>
       )}
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-gray-300">Totes here ({totes.length})</h2>
-        <LocationTotesList totes={totes} />
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold text-gray-300">Totes directly here ({totes.length})</h2><button className="rounded border border-gray-700 px-3 py-2 text-sm" onClick={()=>setVisual(v=>!v)}>{visual?"Original list":"Browse photos & search"}</button></div>
+        {visual ? <StorageBrowse fixedLocationId={id}/> : <LocationTotesList totes={totes} />}
       </section>
       {(open === 'edit' || open === 'child') && (
         <LocationForm mode={open === 'edit' ? 'edit' : 'create'} location={loc} defaultParentId={open === 'child' ? loc.id : null}
@@ -98,5 +101,5 @@ function Detail({ id, created }) {
 export default function StorageLocation() {
   const [params] = useSearchParams();
   const id = params.get('id') || '';
-  return <StorageGate><div className="mx-auto w-full max-w-xl pb-4"><Detail key={id} id={id} created={params.get('created') === '1'} /></div></StorageGate>;
+  return <StorageGate><div className="mx-auto w-full max-w-[1400px] px-4 py-4 sm:px-6 lg:px-8"><Detail key={id} id={id} created={params.get('created') === '1'} /></div></StorageGate>;
 }
