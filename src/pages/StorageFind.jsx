@@ -4,6 +4,7 @@ import { ArrowLeft, ScanLine, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import StorageGate from "@/components/storageMobile/StorageGate";
+import UnifiedStorageSearch from "@/components/storageMobile/UnifiedStorageSearch";
 import SearchResults from "@/components/storageMobile/SearchResults";
 import RecentTotes from "@/components/storageMobile/RecentTotes";
 import ToteScanner from "@/components/storageMobile/ToteScanner";
@@ -34,7 +35,7 @@ export default function StorageFind() {
           </Button>
         </div>
         {act && HINT[act] && <p className="text-sm text-red-300">{HINT[act]}</p>}
-        <SearchResults q={q} act={act} />
+        {act ? <SearchResults q={q} act={act} /> : q.length >= 2 ? <UnifiedStorageSearch q={q} /> : null}
         {q.length < 2 && <RecentTotes act={act} />}
       </div>
       {scanning && <ToteScanner act={act} onClose={() => setScanning(false)} />}

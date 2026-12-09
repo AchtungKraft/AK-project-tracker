@@ -2,7 +2,7 @@ import { useState, useRef } from "react";
 import ContentsBrowse from "@/components/storageMobile/ContentsBrowse";
 import StorageBrowse from "@/components/storageMobile/StorageBrowse";
 import { Search, Package, Layers, MapPin } from "lucide-react";
-import SearchResults from "@/components/storageMobile/SearchResults";
+import UnifiedStorageSearch from "@/components/storageMobile/UnifiedStorageSearch";
 import { useDebounced } from "@/components/storageMobile/useDebounced";
 import { Link, useSearchParams } from "react-router-dom";
 import StorageGate from "@/components/storageMobile/StorageGate";
@@ -51,13 +51,13 @@ export default function StorageMobile() {
         </nav>
         {params.get('view') === 'totes' ? <StorageBrowse locations={locations} /> : params.get('view') === 'contents' ? <ContentsBrowse locations={locations} projectId={params.get('project_id')||''} clientId={params.get('client_account_id')||''}/> : <>
         <section className="space-y-3">
-          <label htmlFor="storage-home-search" className="text-sm font-semibold text-gray-300">Find totes, boxes and contents</label>
+          <label htmlFor="storage-home-search" className="text-sm font-semibold text-gray-300">Find totes, boxes, contents and locations</label>
           <div className="relative">
             <Search className="absolute left-3 top-4 w-5 h-5 text-gray-500 pointer-events-none" />
             <input ref={searchRef} id="storage-home-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, part, project, location or photo text" className="w-full h-12 rounded-xl bg-gray-900 border border-gray-700 pl-11 pr-3 text-base text-white" />
           </div>
           <select aria-label="Physical location" value={params.get("location_id")||""} onChange={e=>setParams(prev=>{const next=new URLSearchParams(prev);if(e.target.value)next.set("location_id",e.target.value);else next.delete("location_id");return next;},{replace:true})} className="max-w-full rounded border border-gray-700 bg-gray-900 p-3 text-white"><option value="">All locations</option>{locations.filter(l=>l.active!==false&&!l.removal_state).map(l=><option key={l.id} value={l.id}>{l.location_area}</option>)}</select>
-          {search.trim().length > 0 && <SearchResults q={q} locationId={params.get("location_id")||""} />}
+          {search.trim().length > 0 && <UnifiedStorageSearch q={q} locationId={params.get("location_id")||""} />}
         </section>
         {!search.trim() && <>
         <div className="grid gap-3 sm:grid-cols-3">
