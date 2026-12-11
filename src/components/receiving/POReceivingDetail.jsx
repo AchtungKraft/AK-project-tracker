@@ -29,7 +29,9 @@ import {
   ChevronRight,
   Trash2,
   Send,
+  Plus,
 } from "lucide-react";
+import AddPOLineDialog from "./addLine/AddPOLineDialog";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import POReceivingLineRow from "./POReceivingLineRow";
@@ -79,6 +81,7 @@ export default function POReceivingDetail({ po, locations, isLoading, refetch })
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showAddLine, setShowAddLine] = useState(false);
   const [isMarkingOrdered, setIsMarkingOrdered] = useState(false);
   const [selectedPartId, setSelectedPartId] = useState(null);
   // Optimistic PO overlay — applied on top of server PO data for instant UI
@@ -442,6 +445,17 @@ export default function POReceivingDetail({ po, locations, isLoading, refetch })
             <Button
               variant="outline"
               size="sm"
+              onClick={() => setShowAddLine(true)}
+              className="border-green-700/50 text-green-400 hover:bg-green-900/30 hover:text-green-300"
+            >
+              <Plus className="w-4 h-4 mr-1" />
+              Add Part
+            </Button>
+          )}
+          {effectivePO.status !== 'Cancelled' && (
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => setShowEditModal(true)}
               className="border-yellow-700/50 text-yellow-400 hover:bg-yellow-900/30 hover:text-yellow-300"
             >
@@ -678,6 +692,20 @@ export default function POReceivingDetail({ po, locations, isLoading, refetch })
             setShowEditModal(false);
             initializedForRef.current = null;
             refetch();
+          }}
+        />
+      )}
+
+      {showAddLine && (
+        <AddPOLineDialog
+          po={effectivePO}
+          onClose={() => setShowAddLine(false)}
+          onAdded={() => {
+            initializedForRef.current = null;
+            refetch();
+            backgroundInvalidate(queryClient, null);
+            queryClient.invalidateQueries({ queryKey: ['vendor-sources-for-po'] });
+            queryClient.invalidateQueries({ queryKey: ['parts-for-manual-po'] });
           }}
         />
       )}
