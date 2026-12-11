@@ -4,7 +4,6 @@ import { ChevronDown, ChevronRight, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { buildCategoryLookups, getCategoryPathLabel, getCategoryPath } from "@/lib/categoryTreeHelpers";
 
 /**
@@ -19,7 +18,6 @@ import { buildCategoryLookups, getCategoryPathLabel, getCategoryPath } from "@/l
 export default function RecursiveCategorySelect({ categories, value, onChange, className }) {
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-  const scrollRef = useRef(null);
   const selectedRef = useRef(null);
 
   const catLookups = useMemo(() => buildCategoryLookups(categories), [categories]);
@@ -194,7 +192,7 @@ export default function RecursiveCategorySelect({ categories, value, onChange, c
           </div>
         </div>
         {/* Scrollable tree */}
-        <ScrollArea className="max-h-[min(320px,50vh)]" ref={scrollRef}>
+        <div className="h-auto max-h-[min(320px,50dvh)] overflow-y-auto overscroll-contain touch-pan-y" role="region" aria-label="Part categories" tabIndex={0}>
           <div className="p-1">
             {/* None option */}
             <button
@@ -213,7 +211,7 @@ export default function RecursiveCategorySelect({ categories, value, onChange, c
               <div className="text-center py-4 text-sm text-gray-500">No categories match</div>
             )}
           </div>
-        </ScrollArea>
+        </div>
       </PopoverContent>
     </Popover>
   );
